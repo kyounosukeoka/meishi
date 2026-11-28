@@ -15,6 +15,8 @@ const visitApp = (() => {
  const checkStatus = $('visitCheckSettingsStatus');
  const destinationInput = $('visitDestinationInput');
  const destinationSettings = $('visitDestinationSettings');
+ const planContact = $('visitPlanContact');
+ const addressStatus = $('visitCardPlanPosition');
  const planKeys = ['date', 'time', 'company', 'person', 'place', 'purpose'];
  const visitContextKeys = ['visitor','intentOwner'];
  const afterKeys = ['note','result'];
@@ -31,6 +33,9 @@ const visitApp = (() => {
  let planId = '';
  let planVersion = '';
  let planUnplanned = false;
+ let planCardId = '';
+ let addressLookup = null;
+ let autoPointText = '';
  let afterVersion = '';
  let linkedIds = new Set();
  let busy = false;
@@ -382,15 +387,28 @@ const visitApp = (() => {
   message('');
  }
 
- function openPlan(visit, unplanned = false) {
+ function openCardPlan(card) {
+  const {familyName,givenName,unparsedName} = output.nameParts(card);
+  const person = [familyName,givenName].filter(Boolean).join('　') || unparsedName;
+  const company = String(card.company ?? '').trim();
+  openPlan(null, false, {id:card.id, fields:{
+   date:today(), company:company || person || '社名未登録', person, place:String(card.address ?? '').trim(),
+  }});
+ }
+
+ function openPlan(visit, unplanned = false, cardPlan = null) {
   if (busy) return;
   show('visitPlan');
+  stopAddressLookup();
   planId = visit?.id || '';
   planVersion = visit?.version || '';
   planUnplanned = visit?.unplanned === true || unplanned;
+  planCardId = cardPlan?.id || '';
+  planContact.open = !planCardId;
+  addressStatus.textContent = autoPointText = '';
   $('visitAlreadyDone').checked = false;
   drawPlanControls(visit);
-  fillFields(planForm, [...planKeys,...visitContextKeys], visit || {
+  fillFields(planForm, [...planKeys,...visitContextKeys], visit || cardPlan?.fields || {
    date:unplanned ? today() : day,
    time:unplanned ? visitCsv.asLocalInput(new Date()).slice(11,16) : '',
   });
@@ -401,7 +419,53 @@ const visitApp = (() => {
   destinationInput.value = visitRadar.pointText(visit?.destination);
   destinationSettings.open = Boolean(visit?.destination);
   updateDestinationMapLink();
+  renderCardPlanSummary();
+  locateCardAddress();
   message('');
+ }
+
+ function renderCardPlanSummary() {
+  if (!planCardId) return;
+  const {company,person,place,date} = readFields(planForm,['company','person','place','date']);
+  $('visitCardPlanCompany').textContent = company;
+  $('visitCardPlanPerson').textContent = person !== company ? person : '';
+  $('visitCardPlanPlace').textContent = place;
+  $('visitCardPlanDate').textContent = date ? '訪問日 ' + date.replace(/-/g,'/') : '';
+ }
+
+ function stopAddressLookup() {
+  addressLookup?.controller.abort();
+  addressLookup = null;
+ }
+
+ function locateCardAddress() {
+  const address = planForm.elements.namedItem('place').value.trim();
+  if (!planCardId || !address || destinationInput.value.trim()) return;
+  stopAddressLookup();
+  const controller = new AbortController();
+  const request = {controller};
+  addressLookup = request;
+  addressStatus.textContent = '住所からレーダー用の位置を確認中…';
+  const timeout = setTimeout(() => controller.abort(), 7000);
+  request.done = (async () => {
+   try {
+    const point = await visitGeocode.locate(address, controller.signal);
+    if (addressLookup !== request) return null;
+    if (point) {
+     destinationInput.value = autoPointText = visitRadar.pointText(point);
+     addressStatus.textContent = 'レーダーには町・丁目の代表地点を表示します。';
+    } else {
+     addressStatus.textContent = '住所から位置を特定できませんでした。座標は手動で入力できます。';
+    }
+    return point;
+   } catch {
+    if (addressLookup === request) addressStatus.textContent = '住所データを取得できませんでした。座標は手動で入力できます。';
+    return null;
+   } finally {
+    clearTimeout(timeout);
+    if (addressLookup === request) addressLookup = null;
+   }
+  })();
  }
 
  function updateDestinationMapLink() {
@@ -416,7 +480,9 @@ const visitApp = (() => {
   const state = visit && visitStage(visit);
   const hasActuals = state === '訪問中' || state === '訪問済み';
   const alreadyDone = !visit && planUnplanned && $('visitAlreadyDone').checked;
-  $('visitPlanTitle').textContent = planUnplanned ? (visit ? '予定外の訪問を編集' : '予定外の訪問を登録') :
+  $('visitCardPlanSummary').hidden = $('visitAddressSource').hidden = !planCardId;
+  $('visitPlanContactLabel').hidden = !planCardId;
+  $('visitPlanTitle').textContent = planCardId ? '名刺から訪問予定を登録' : planUnplanned ? (visit ? '予定外の訪問を編集' : '予定外の訪問を登録') :
    hasActuals ? '訪問記録を編集' : visit ? '訪問予定を編集' : '訪問予定を登録';
   $('saveVisitPlan').textContent = hasActuals ? '変更を保存' : planUnplanned ? '訪問を登録' : '予定を保存';
   $('visitAlreadyDoneLabel').hidden = Boolean(visit) || !planUnplanned;
@@ -618,12 +684,28 @@ const visitApp = (() => {
  };
  $('addVisit').onclick = () => openPlan();
  $('addUnplanned').onclick = () => openPlan(null,true);
- for (const key of ['company','place']) planForm.elements.namedItem(key).oninput = updateDestinationMapLink;
+ for (const key of ['company','person','place','date']) planForm.elements.namedItem(key).oninput = () => {
+  updateDestinationMapLink();
+  renderCardPlanSummary();
+  if (key === 'place' && planCardId) {
+   stopAddressLookup();
+   if (autoPointText && destinationInput.value === autoPointText) destinationInput.value = '';
+   addressStatus.textContent = autoPointText = '';
+  }
+ };
+ planForm.elements.namedItem('place').onchange = locateCardAddress;
+ for (const key of ['date','company']) planForm.elements.namedItem(key).oninvalid = () => {planContact.open = true};
+ destinationInput.oninput = () => {
+  stopAddressLookup();
+  addressStatus.textContent = autoPointText = '';
+ };
  $('useDestinationPosition').onclick = () => runAction(async () => {
   const point = await currentLocation();
   if (currentScreen !== 'visitPlan') return;
-  if (point) destinationInput.value = visitRadar.pointText(visitCsv.coordinates(point.latitude,point.longitude));
-  else message('現在地を取得できませんでした。訪問先の座標を入力してください。');
+  if (point) {
+   destinationInput.oninput();
+   destinationInput.value = visitRadar.pointText(visitCsv.coordinates(point.latitude,point.longitude));
+  } else message('現在地を取得できませんでした。訪問先の座標を入力してください。');
  });
  $('visitAlreadyDone').onchange = () => drawPlanControls(lookup(planId));
  $('copyVisitReport').onclick = async () => {
@@ -683,10 +765,18 @@ const visitApp = (() => {
    }
    values.time = startedDay.slice(11,16);
   }
-  const saved = await runAction(() => updateVisit(id, planVersion, old => {
-   const base = old || {...newVisit(),unplanned:planUnplanned};
-   return {...base, ...values};
-  }));
+  const pending = addressLookup?.done;
+  const cardId = planCardId;
+  const currentSession = session;
+  const saved = await runAction(async () => {
+   if (!coordinates && pending) values.destination = await pending;
+   if (currentSession !== session) return false;
+   return updateVisit(id, planVersion, old => {
+    const base = old || {...newVisit(),unplanned:planUnplanned};
+    if (!old && cardId) base.cardIds = [cardId];
+    return {...base, ...values};
+   });
+  });
   if (saved) {
    day = values.date;
    goBack();
@@ -695,7 +785,9 @@ const visitApp = (() => {
     updateRecord();
    }
    if (!existing && lookup(id)?.unplanned && (alreadyDone || values.date === today())) openRecord(id);
-   message(hasActuals ? '訪問記録を保存しました。' : '訪問予定を保存しました。');
+   const missingPoint = cardId && values.place && !values.destination;
+   message(missingPoint ? '訪問予定を保存しました。座標は訪問予定の編集画面から設定できます。' :
+    hasActuals ? '訪問記録を保存しました。' : '訪問予定を保存しました。');
   }
  };
 
@@ -917,6 +1009,7 @@ const visitApp = (() => {
 
  function render(screen) {
   stopTimer();
+  if (screen !== 'visitPlan') stopAddressLookup();
   if (screen === 'visits') {
    day ||= today();
    tick();
@@ -929,9 +1022,10 @@ const visitApp = (() => {
 
  function snapshot(state) {
   if (state.screen === 'visitPlan') {
-   state.visitPlan = {id: planId, version: planVersion, unplanned:planUnplanned,
+   state.visitPlan = {id:planId, version:planVersion, unplanned:planUnplanned, cardId:planCardId, contactOpen:planContact.open,
     alreadyDone:$('visitAlreadyDone').checked,fields: readFields(planForm, [...planKeys,...visitContextKeys,...actualKeys]),
-    coordinates:destinationInput.value,destinationOpen:destinationSettings.open};
+    coordinates:destinationInput.value,destinationOpen:destinationSettings.open, autoPointText,
+    addressStatus:addressLookup ? '' : addressStatus.textContent};
   } else if (state.screen === 'visitRecord') {
    state.visitRecord = {id: activeId, version: afterVersion, fields: readFields(afterForm, afterKeys), followUps: readFollowUps(),
     checkedItems:readVisitChecks(), cardIds: [...linkedIds], picker: $('visitCardPicker').open, query: $('visitCardSearch').value};
@@ -944,12 +1038,18 @@ const visitApp = (() => {
    planId = plan.id;
    planVersion = plan.version;
    planUnplanned = plan.unplanned;
+   planCardId = plan.cardId;
+   planContact.open = plan.contactOpen;
+   autoPointText = plan.autoPointText;
+   addressStatus.textContent = plan.addressStatus;
    $('visitAlreadyDone').checked = plan.alreadyDone;
    fillFields(planForm, [...planKeys,...visitContextKeys,...actualKeys], plan.fields);
    destinationInput.value = plan.coordinates;
    destinationSettings.open = plan.destinationOpen;
    updateDestinationMapLink();
    drawPlanControls(lookup(planId));
+   renderCardPlanSummary();
+   if (!plan.addressStatus) locateCardAddress();
   }
   if (state.visitRecord) {
    const record = state.visitRecord;
@@ -972,6 +1072,9 @@ const visitApp = (() => {
   stopTimer();
   visits = [];
   day = lastToday = activeId = planId = planVersion = afterVersion = '';
+  planCardId = autoPointText = addressStatus.textContent = '';
+  stopAddressLookup();
+  for (const id of ['visitCardPlanCompany','visitCardPlanPerson','visitCardPlanPlace','visitCardPlanDate']) $(id).textContent = '';
   locating.clear();
   locatingParking.clear();
   linkedIds.clear();
@@ -1039,5 +1142,5 @@ const visitApp = (() => {
   });
  }
 
- return {render, snapshot, restoreScreen, validateBackup, refresh, clear, isBusy:()=>busy};
+ return {render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, isBusy:()=>busy};
 })();

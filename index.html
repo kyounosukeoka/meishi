@@ -57,6 +57,12 @@ textarea {resize:vertical}
 .visit-hero {background:#eaf0e8}
 .visit-hero h3 {font-size:1.35rem;line-height:1.35}
 .visit-hero p,.visit-summary p {margin:6px 0;white-space:pre-wrap}
+#visitCardPlanSummary {padding:10px 12px;border-radius:8px;background:#eaf0e8}
+#visitCardPlanSummary p {margin:4px 0}
+#visitCardPlanSummary p:empty {display:none}
+#visitCardPlanCompany {font-weight:700}
+#visitPlanContact > summary {font-weight:650}
+#visitFromCard {min-height:44px;margin:0 0 10px}
 #visitLiveMemo label {margin:0 0 6px;font-weight:650}
 #visitLiveMemo textarea {display:block;min-height:clamp(19rem,48vh,36rem)}
 #visitSavedMemoText {margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -154,7 +160,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.0.3</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.0</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -376,21 +382,32 @@ textarea {resize:vertical}
 <section id="visitPlan" hidden>
  <h2 id="visitPlanTitle">訪問予定を登録</h2>
  <form id="visitPlanForm" class="panel">
-  <label>訪問日<input type="date" name="date" required></label>
+  <div id="visitCardPlanSummary" hidden>
+   <p id="visitCardPlanCompany"></p>
+   <p id="visitCardPlanPerson"></p>
+   <p id="visitCardPlanPlace"></p>
+   <p class="hint" id="visitCardPlanDate"></p>
+   <p class="hint" id="visitCardPlanPosition" aria-live="polite"></p>
+  </div>
+  <details id="visitPlanContact" open>
+   <summary id="visitPlanContactLabel" hidden>訪問日・訪問先を編集</summary>
+   <label>訪問日<input type="date" name="date" required></label>
+   <label>訪問会社名<input type="text" name="company" required></label>
+   <label>担当者名（任意）<input type="text" name="person"></label>
+   <label>訪問場所（任意）<input type="text" name="place" placeholder="住所・支店名など"></label>
+   <label>訪問した人（任意）<input name="visitor" placeholder="例：先輩の氏名、自分の氏名"></label>
+   <label>誰の用件か（任意）<input name="intentOwner" placeholder="例：先方の総務担当者、当社の営業担当"></label>
+  </details>
   <label id="visitPlanTime">訪問予定時刻<input type="time" name="time" required></label>
-  <label>訪問会社名<input type="text" name="company" required></label>
-  <label>担当者名（任意）<input type="text" name="person"></label>
-  <label>訪問場所（任意）<input type="text" name="place" placeholder="住所・支店名など"></label>
+  <label>訪問目的・用件<textarea name="purpose" rows="3" placeholder="例：用紙詰まりの状況を確認する"></textarea></label>
   <details id="visitDestinationSettings">
    <summary>レーダー用の訪問先位置（任意）</summary>
    <p class="hint">地図で確認した緯度・経度を入力してください。座標を含むGoogleマップのリンクも使えます。</p>
+   <p class="hint" id="visitAddressSource" hidden>住所の照合には<a href="https://github.com/geolonia/japanese-addresses-v2" target="_blank" rel="noopener">Geoloniaの住所データ</a>を使います。</p>
    <label>訪問先の座標<input type="text" name="destinationInput" id="visitDestinationInput" placeholder="例：(43.0618, 141.3545)" autocomplete="off"></label>
    <a id="visitDestinationMap" target="_blank" rel="noopener" hidden>Googleマップで訪問先を探す</a>
    <button type="button" id="useDestinationPosition">現在地を入力</button>
   </details>
-  <label>訪問した人（任意）<input name="visitor" placeholder="例：先輩の氏名、自分の氏名"></label>
-  <label>誰の用件か（任意）<input name="intentOwner" placeholder="例：先方の総務担当者、当社の営業担当"></label>
-  <label>訪問目的・用件<textarea name="purpose" rows="3" placeholder="例：用紙詰まりの状況を確認する"></textarea></label>
   <label class="inline-check" id="visitAlreadyDoneLabel" hidden><input id="visitAlreadyDone" type="checkbox">訪問済みとして登録</label>
   <fieldset id="visitActualFields" hidden>
    <legend>実績の時刻（日本時間）</legend>
@@ -449,7 +466,7 @@ textarea {resize:vertical}
  </form>
 </section>
 
-<form id="editor" hidden><fieldset id="fields"><h2 id="formTitle"></h2><img id="preview" alt="名刺写真" hidden>
+<form id="editor" hidden><fieldset id="fields"><h2 id="formTitle"></h2><button type="button" class="primary" id="visitFromCard" hidden>訪問する</button><img id="preview" alt="名刺写真" hidden>
 <div class="photo-actions">
  <button id="choosePhoto" type="button">写真を選択・変更</button>
  <button id="copyPhotoPrompt" type="button">プロンプトをコピー</button>
@@ -725,10 +742,17 @@ function populateEditor(record, saved) {
  field('givenName').value=givenName;
  field('person').value=unparsedName;
  updateUnparsedName();
+ $('visitFromCard').hidden = !saved;
  $('more').open=false;$('ocrPanel').open=false;$('remove').hidden=!saved;$('shareCard').hidden=!saved;$('exportContact').hidden=!saved;$('formTitle').textContent=saved?'名刺の詳細':'名刺を登録';$('actions').replaceChildren();
  for(const [value,label,url] of [[draft.tel,'代表に電話','tel:'],[draft.mobile,'直通に電話','tel:'],[draft.email,'メール','mailto:'],[draft.address,'地図',mapSearch]])if(value){const a=node('a',label);a.href=url+(url==='tel:'?value.replace(/[^\d+]/g,''):encodeURIComponent(value));$('actions').append(a)}
  preview();
 }
+$('visitFromCard').onclick = () => {
+ if (navigationBlocked() || currentScreen !== 'editor') return;
+ const card = rows.find(row => row.id === draft.id);
+ if (card) visitApp.openCardPlan(card);
+ else message('名刺の一覧を開き直してください。');
+};
 $('manual').onclick=()=>edit();$('cancel').onclick=goBack;$('shoot').onclick=openCamera;$('shootNext').onclick=openCamera;
 async function loadPhoto(file){
  if (navigationBlocked()) return;
@@ -824,7 +848,8 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-csv.js?v=20"></script>
 <script src="./visit-workflow.js?v=19"></script>
 <script src="./visit-radar.js?v=20.2"></script>
-<script src="./visits.js?v=20.3"></script>
+<script src="./visit-geocode.js?v=21"></script>
+<script src="./visits.js?v=21"></script>
 <script src="./screens.js?v=16"></script>
 <script src="./visit-sync.js?v=17"></script>
 </body></html>

@@ -1020,6 +1020,8 @@ const visitApp = (() => {
   if (screen === 'visits') {
    day ||= today();
    tick();
+  } else {
+   radar.draw();
   }
   if (screen === 'settings') {
    renderCheckSettings();

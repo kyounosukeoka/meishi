@@ -211,11 +211,12 @@ const visitRadar = (() => {
   }
 
   function draw() {
-   if (panel.hidden) return;
-   const point = origin();
+   const showRadar = active('visits') && !panel.hidden;
    const usingCurrent = basis.value === 'current';
-   locateButton.hidden = !usingCurrent;
+   locateButton.hidden = !showRadar || !usingCurrent;
    locateButton.disabled = currentState === 'loading';
+   if (!showRadar) return;
+   const point = origin();
    originStatus.textContent = usingCurrent ?
     (currentState === 'loading' ? '現在地を取得しています…' :
      currentState === 'failed' ? current ? '現在地の更新に失敗しました。前回の位置で表示中です。' : '現在地を取得できませんでした。' :
@@ -373,6 +374,7 @@ const visitRadar = (() => {
    plotted.clear();
    markers.replaceChildren();
    list.replaceChildren();
+   draw();
   }};
  }
 

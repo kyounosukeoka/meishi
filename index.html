@@ -9,7 +9,10 @@
 body{touch-action:pan-y pinch-zoom;overflow-wrap:anywhere}
 main{width:100%;max-width:660px;margin:auto;padding:24px 18px calc(104px + env(safe-area-inset-bottom))}h1,h2{font-family:Georgia,"Yu Mincho",serif}.app-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f7f4ed;border-bottom:3px double #909c88;margin:0 0 20px;padding:env(safe-area-inset-top,0px) 0 12px}
 .app-header h1{margin:0;min-width:0}
-.app-header button{flex:none;min-height:44px}
+.app-header-actions{display:flex;align-items:center;gap:6px;flex:none}
+.app-header button{flex:none;min-height:44px;padding-inline:clamp(7px,2.5vw,14px);white-space:nowrap}
+#radarLocate{font-size:.875rem}
+.app-header:has(#radarLocate:not([hidden])) h1{font-size:clamp(1.4rem,7vw,2rem)}
 html{scroll-padding-top:calc(68px + env(safe-area-inset-top,0px))}button,input,textarea,summary,.pick{font:inherit}button,.pick,summary{cursor:pointer}button,.pick{border:1px solid #a2afa3;background:#fffdf8;color:inherit;padding:9px 14px;border-radius:9px}.primary,.active{background:#25493e;color:white}input,textarea,select{font:inherit;width:100%;padding:10px;border:1px solid #a9b3aa;border-radius:7px;background:white}label,details{display:block;margin:10px 0}nav{position:fixed;bottom:0;left:0;right:0;background:#fffdf8;border-top:1px solid #bbb;padding:9px 6px max(9px,env(safe-area-inset-bottom));display:flex;gap:5px;justify-content:center}nav button{font-size:14px;min-height:44px}nav button.primary{padding-inline:14px}.row{display:grid;grid-template-columns:76px minmax(0,1fr);width:100%;gap:12px;align-items:start;text-align:left;margin:8px 0}
 .row-photo{width:76px;height:48px;display:grid;grid-template:100% / 100%;place-items:center;background:#f5f3ec;border-radius:5px;overflow:hidden}
 .row-photo img{display:block;width:100%;height:100%;object-fit:contain;object-position:center top}
@@ -89,7 +92,6 @@ textarea {resize:vertical}
 .visit-radar-actions button {min-height:44px;padding-inline:5px}
 .radar-controls {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
 .radar-controls label {flex:1 1 10rem;margin:0}
-.radar-controls button {min-height:44px}
 .radar-plot {position:relative;aspect-ratio:1;width:100%;max-width:410px;margin:12px auto;color:#31574b;background:#e8efe8;border:1px solid #b9c7b8;border-radius:12px;font-size:.85rem}
 .radar-ring,.radar-axis,.radar-center,.radar-direction {position:absolute;pointer-events:none}
 .radar-ring {inset:10%;border:1px solid #8ca28e;border-radius:50%}
@@ -141,7 +143,13 @@ textarea {resize:vertical}
 .inline-check input {width:1.15rem;height:1.15rem}
 #visitReportText {min-height:11rem}
 #visitStatus {min-height:1.5em}
-</style></head><body><main><header class="app-header"><h1>名刺手帖</h1><button type="button" id="backPage" disabled>戻る</button></header>
+</style></head><body><main><header class="app-header">
+ <h1>名刺手帖</h1>
+ <div class="app-header-actions">
+  <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
+  <button type="button" id="backPage" disabled>戻る</button>
+ </div>
+</header>
 <section id="browse" hidden><div id="searchBox"><label>名刺を検索<input id="query" type="search" placeholder="氏名・社名・メモ・電話の下4桁"></label>
 <div class="list-controls">
  <button id="showAllCards" type="button">全件表示</button>
@@ -164,7 +172,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.1</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.2</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -301,7 +309,6 @@ textarea {resize:vertical}
     <option value="headquarters">本社</option>
     <option value="current">現在地</option>
    </select></label>
-   <button type="button" id="radarLocate" hidden>現在地を更新</button>
   </div>
   <p class="hint" id="radarOriginStatus" role="status"></p>
   <div class="radar-plot" id="radarPlot" role="group" aria-label="訪問先の位置関係（北が上）" hidden>
@@ -851,9 +858,9 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./card-text.js?v=12"></script>
 <script src="./visit-csv.js?v=20"></script>
 <script src="./visit-workflow.js?v=19"></script>
-<script src="./visit-radar.js?v=20.2"></script>
+<script src="./visit-radar.js?v=21.2"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=21.1"></script>
+<script src="./visits.js?v=21.2"></script>
 <script src="./screens.js?v=16"></script>
 <script src="./visit-sync.js?v=17"></script>
 </body></html>

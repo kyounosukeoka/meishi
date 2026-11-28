@@ -139,8 +139,9 @@ const visitApp = (() => {
  }
 
  function renderParkingButton(button, visit) {
-  button.textContent = visit.parkedAt ? '駐車記録済み' : '駐車完了';
-  button.disabled = busy || Boolean(visit.parkedAt);
+  const pending = locatingParking.has(visit.id);
+  button.textContent = pending ? '駐車位置を取得中…' : visit.parkedAt ? '駐車位置を更新' : '駐車完了';
+  button.disabled = busy || pending;
  }
 
  function locationLink(location) {
@@ -525,7 +526,8 @@ const visitApp = (() => {
 
  async function recordArrival(visit, parking = false) {
   if (!visit || busy || visitStage(visit) !== '予定' || visit.date !== today()) return;
-  if (parking && visit.parkedAt) return;
+  if (parking && locatingParking.has(visit.id)) return;
+  if (parking && visit.parkedAt) return updateParkingLocation(visit);
   const timestamp = new Date().toISOString();
   const timeKey = parking ? 'parkedAt' : 'startedAt';
   const locationKey = parking ? 'parkingLocation' : 'location';
@@ -538,6 +540,7 @@ const visitApp = (() => {
   if (currentSession !== session) return;
   if (!saved) {
    pending.delete(visit.id);
+   redrawArrival(visit.id);
    return;
   }
   if (parking) {
@@ -548,16 +551,55 @@ const visitApp = (() => {
   }
   const location = await locationRequest;
   if (currentSession !== session) return;
-  pending.delete(visit.id);
   if (location) {
    try {
-    await updateVisit(visit.id, null, old => old?.[timeKey] === timestamp ? {...old, [locationKey]:location} : undefined, false);
+    if (parking) await storeParkingLocation(visit.id,timestamp,location);
+    else await updateVisit(visit.id, null, old => old?.startedAt === timestamp ? {...old,location} : undefined, false);
    } catch {
     // A timestamp already exists even when recording the position fails.
    }
   }
+  if (currentSession !== session) return;
+  pending.delete(visit.id);
+  redrawArrival(visit.id);
+ }
+
+ function storeParkingLocation(id, parkedAt, location) {
+  return updateVisit(id, null, old => {
+   if (old?.parkedAt !== parkedAt || old.cancelled ||
+       Date.parse(old.parkingLocation?.timestamp) > Date.parse(location.timestamp)) return undefined;
+   return {...old,parkingLocation:location};
+  },false);
+ }
+
+ async function updateParkingLocation(visit) {
+  const currentSession = session;
+  locatingParking.add(visit.id);
+  message('');
+  redrawArrival(visit.id);
+  try {
+   const location = await currentLocation();
+   if (currentSession !== session) return;
+   if (!location) throw new Error('駐車位置を取得できませんでした。前回の駐車記録を保持しました。');
+   const saved = await storeParkingLocation(visit.id,visit.parkedAt,location);
+   if (saved && currentSession === session && arrivalVisible(visit.id)) message('駐車位置を更新しました。');
+  } catch (error) {
+   if (currentSession === session && arrivalVisible(visit.id)) message(error?.message || '駐車位置を更新できませんでした。');
+  } finally {
+   if (currentSession === session) {
+    locatingParking.delete(visit.id);
+    redrawArrival(visit.id);
+   }
+  }
+ }
+
+ function arrivalVisible(id) {
+  return currentScreen === 'visits' || (currentScreen === 'visitRecord' && activeId === id);
+ }
+
+ function redrawArrival(id) {
   if (currentScreen === 'visits') renderHub();
-  if (currentScreen === 'visitRecord' && activeId === visit.id) updateRecord();
+  if (currentScreen === 'visitRecord' && activeId === id) updateRecord();
  }
 
  $('visitsTab').onclick = () => {

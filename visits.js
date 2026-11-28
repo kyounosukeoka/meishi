@@ -110,10 +110,10 @@ const visitApp = (() => {
   if (!daily.length) list.append(node('p', day === today() ? '今日の訪問予定はありません。' : 'この日の訪問予定はありません。'));
   const planned = daily.filter(visit => !visit.unplanned);
   const unplanned = daily.filter(visit => visit.unplanned);
-  if (planned.length) list.append(visitList(planned));
-  if (unplanned.length) list.append(node('h3','予定外の訪問'),visitList(unplanned));
+  if (planned.length) list.append(visitList(planned, now));
+  if (unplanned.length) list.append(node('h3','予定外の訪問'),visitList(unplanned, now));
   if (openVisits.length) {
-   list.append(node('h3', 'ほかの日の訪問中の記録'), visitList(openVisits, true));
+   list.append(node('h3', 'ほかの日の訪問中の記録'), visitList(openVisits, now, true));
   }
   const report = visitWorkflow.report(day,daily);
   reportText.value = report.text;
@@ -124,7 +124,7 @@ const visitApp = (() => {
   radar.draw();
  }
 
- function visitList(entries, includeDate = false) {
+ function visitList(entries, now, includeDate = false) {
   const list = node('ul', '');
   list.className = 'visit-list';
   for (const visit of entries) {
@@ -132,9 +132,16 @@ const visitApp = (() => {
    const button = node('button', '');
    button.type = 'button';
    button.disabled = busy;
+   const state = visitStage(visit);
+   const overdue = state === '予定' && scheduledAt(visit) <= now;
+   if (state === '訪問済み') button.classList.add('visit-list-completed');
+   else if (state === '中止') button.classList.add('visit-list-cancelled');
+   else if (overdue) button.classList.add('visit-list-overdue');
+
    const nextDeadline = visitCsv.followUps(visit).map(item => item.date).filter(Boolean).sort()[0];
+   const label = overdue ? '予定時刻を過ぎています' : state;
    button.append(node('strong', (includeDate ? showSchedule(visit) : visit.time) + '　' + radar.companyName(visit)),
-    node('small', visitStage(visit) + (visitStage(visit) === '訪問済み' && nextDeadline ? ' · 対応期限 ' + nextDeadline : '')));
+    node('small', label + (state === '訪問済み' && nextDeadline ? ' · 対応期限 ' + nextDeadline : '')));
    if (visit.purpose) button.append(node('small', visit.purpose));
    button.onclick = () => openRecord(visit.id);
    row.append(button);

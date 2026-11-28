@@ -76,6 +76,10 @@ textarea {resize:vertical}
 .follow-up-remove {min-height:44px;padding:5px 10px;font-size:.875rem}
 .visit-list {list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .visit-list button {width:100%;text-align:left;min-height:54px}
+.visit-list .visit-list-completed {background:#e6e8e7;border-color:#818a85;box-shadow:inset 3px 0 #6d7671}
+.visit-list .visit-list-overdue {background:#fbe3e3;border-color:#b95659;box-shadow:inset 3px 0 #b13d43}
+.visit-list .visit-list-overdue small:first-of-type {color:#8c2930;font-weight:600}
+.visit-list .visit-list-cancelled {background:#e4efff;border-color:#688ab7;box-shadow:inset 3px 0 #416c9f}
 .visit-list strong,.visit-list small {display:block}
 .visit-list small,.visit-stage {color:#456158}
 .visit-card-choices {display:grid;gap:6px;max-height:240px;overflow-y:auto}
@@ -160,7 +164,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.0</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.1</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -849,7 +853,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=19"></script>
 <script src="./visit-radar.js?v=20.2"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=21"></script>
+<script src="./visits.js?v=21.1"></script>
 <script src="./screens.js?v=16"></script>
 <script src="./visit-sync.js?v=17"></script>
 </body></html>

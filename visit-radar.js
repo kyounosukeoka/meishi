@@ -26,10 +26,16 @@ const visitRadar = (() => {
    }
   }
   for (const pair of pairs) {
-   const parts = coordinates.exec(pair?.trim() || '');
-   if (!parts) continue;
-   const point = visitCsv.coordinates(Number(parts[1]),Number(parts[2]));
-   if (point) return point;
+   const copy = pair?.normalize('NFKC') || '';
+   const enclosed = [...copy.matchAll(/\(([^()]*)\)/gu)].map(match => match[1]);
+   const points = [];
+   for (const candidate of [copy,...enclosed]) {
+    const parts = coordinates.exec(candidate.trim());
+    if (!parts) continue;
+    const point = visitCsv.coordinates(Number(parts[1]),Number(parts[2]));
+    if (point) points.push(point);
+   }
+   if (points.length) return points.length === 1 ? points[0] : null;
   }
   return null;
  }
@@ -67,6 +73,24 @@ const visitRadar = (() => {
   return {left:50 + radius*Math.sin(angle),top:50 - radius*Math.cos(angle)};
  }
 
+ function labelPosition(x, y, width, height, plotWidth, plotHeight, occupied) {
+  const gap = 11;
+  const choices = [
+   [x+gap,y-height/2],[x-gap-width,y-height/2],
+   [x-width/2,y-gap-height],[x-width/2,y+gap],
+   [x+gap,y-height-2],[x-gap-width,y-height-2],
+   [x+gap,y+2],[x-gap-width,y+2],
+  ];
+  for (const [left,top] of choices) {
+   const right = left + width;
+   const bottom = top + height;
+   if (left < 2 || right > plotWidth-2 || top < 2 || bottom > plotHeight-2) continue;
+   if (occupied.some(box => left < box.right+2 && right > box.left-2 && top < box.bottom+2 && bottom > box.top-2)) continue;
+   return {left,top,right,bottom};
+  }
+  return null;
+ }
+
  function create({todayVisits, openVisit, redraw, locate, active}) {
   const hqKey = 'meishi:' + location.pathname.replace(/index\.html$/,'') + ':radar-headquarters';
   const hqInput = $('radarHeadquarters');
@@ -81,6 +105,14 @@ const visitRadar = (() => {
   const markers = $('radarMarkers');
   const list = $('radarDestinations');
   const scale = $('radarScale');
+  const popup = $('radarPopup');
+  const popupClose = $('radarPopupClose');
+  const popupDetails = $('radarPopupDetails');
+  const popupCompany = $('radarPopupCompany');
+  const popupTime = $('radarPopupTime');
+  const popupPurpose = $('radarPopupPurpose');
+  const plotted = new Map();
+  let selectedId = null;
   let current = null;
   let currentState = '';
   let generation = 0;
@@ -112,6 +144,64 @@ const visitRadar = (() => {
    return marker;
   }
 
+  function layoutLabels() {
+   const width = plot.clientWidth;
+   const height = plot.clientHeight;
+   if (!width || !height || !plotted.size) return;
+   const box = plot.getBoundingClientRect();
+   const left = box.left + plot.clientLeft;
+   const top = box.top + plot.clientTop;
+   const occupied = Array.from(plot.querySelectorAll('.radar-direction,.radar-center'),element => {
+    const rect = element.getBoundingClientRect();
+    return {left:rect.left-left,top:rect.top-top,right:rect.right-left,bottom:rect.bottom-top};
+   });
+   const labels = Array.from(plotted.values(),({position,label}) => {
+    const x = position.left*width/100;
+    const y = position.top*height/100;
+    occupied.push({left:x-8,top:y-8,right:x+8,bottom:y+8});
+    return {x,y,label};
+   });
+   for (const {x,y,label} of labels) {
+    const place = labelPosition(x,y,label.offsetWidth,label.offsetHeight,width,height,occupied);
+    label.style.visibility = place ? 'visible' : 'hidden';
+    if (!place) continue;
+    label.style.left = place.left + 'px';
+    label.style.top = place.top + 'px';
+    occupied.push(place);
+   }
+  }
+
+  function renderPopup() {
+   const registration = plotted.get(selectedId);
+   popup.hidden = !registration;
+   if (!registration) {
+    selectedId = null;
+    popupCompany.textContent = popupTime.textContent = popupPurpose.textContent = '';
+    return;
+   }
+   const {visit,position} = registration;
+   popup.className = position.top < 50 ? 'radar-popup radar-popup--bottom' : 'radar-popup';
+   popupCompany.textContent = visit.company;
+   popupTime.textContent = '予定時刻　' + visit.time;
+   popupPurpose.textContent = '訪問予定内容　' + (visit.purpose || '未入力');
+  }
+
+  function selectMarker(id) {
+   plotted.get(selectedId)?.marker.setAttribute('aria-expanded','false');
+   selectedId = id;
+   plotted.get(id)?.marker.setAttribute('aria-expanded','true');
+   renderPopup();
+   popupClose.focus();
+  }
+
+  function closePopup(restoreFocus = false) {
+   const marker = plotted.get(selectedId)?.marker;
+   marker?.setAttribute('aria-expanded','false');
+   selectedId = null;
+   renderPopup();
+   if (restoreFocus) marker?.focus();
+  }
+
   function draw() {
    if (panel.hidden) return;
    const point = origin();
@@ -124,6 +214,7 @@ const visitRadar = (() => {
      current ? '取得時刻 ' + visitCsv.asLocalInput(current.timestamp).slice(11,16) : '現在地を取得してください。') :
     point ? '' : '本社の位置は「設定 → レーダーの本社位置」で登録できます。';
    markers.replaceChildren();
+   plotted.clear();
    list.replaceChildren();
    const entries = todayVisits().filter(visit => visitCsv.stage(visit) !== '中止')
     .sort((a,b) => a.time.localeCompare(b.time));
@@ -151,9 +242,16 @@ const visitRadar = (() => {
      marker.style.top = position.top + '%';
      marker.title = name + ' · ' + status;
      marker.setAttribute('aria-label',marker.title);
+     marker.setAttribute('aria-controls','radarPopup');
+     marker.setAttribute('aria-expanded',String(visit.id === selectedId));
      marker.append(dot(done));
-     marker.onclick = () => openVisit(visit.id);
-     markers.append(marker);
+     marker.onclick = () => selectMarker(visit.id);
+     const label = node('span',visit.company);
+     label.className = 'radar-company';
+     label.setAttribute('aria-hidden','true');
+     label.style.visibility = 'hidden';
+     plotted.set(visit.id,{visit,position,marker,label});
+     markers.append(marker,label);
     }
     const row = node('li','');
     const button = node('button','');
@@ -166,6 +264,8 @@ const visitRadar = (() => {
     row.append(button);
     list.append(row);
    }
+   layoutLabels();
+   renderPopup();
   }
 
   async function locateOrigin() {
@@ -183,8 +283,22 @@ const visitRadar = (() => {
   toggle.onclick = () => {
    panel.hidden = !panel.hidden;
    toggle.setAttribute('aria-expanded',String(!panel.hidden));
+   if (panel.hidden) closePopup();
    draw();
   };
+  popupClose.onclick = () => closePopup(true);
+  popupDetails.onclick = () => {
+   const id = selectedId;
+   closePopup();
+   if (id != null) openVisit(id);
+  };
+  plot.onkeydown = event => {
+   if (event.key === 'Escape' && !popup.hidden) {
+    event.preventDefault();
+    closePopup(true);
+   }
+  };
+  window.addEventListener('resize',layoutLabels);
   basis.onchange = () => {
    redraw();
    if (basis.value === 'current' && !current) return locateOrigin();
@@ -231,10 +345,12 @@ const visitRadar = (() => {
    toggle.setAttribute('aria-expanded','false');
    useHqPosition.disabled = false;
    originStatus.textContent = hqStatus.textContent = hqInput.value = '';
+   closePopup();
+   plotted.clear();
    markers.replaceChildren();
    list.replaceChildren();
   }};
  }
 
- return {parsePoint,pointText,relativePosition,plotPosition,create};
+ return {parsePoint,pointText,relativePosition,plotPosition,labelPosition,create};
 })();

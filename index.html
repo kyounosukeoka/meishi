@@ -93,6 +93,16 @@ textarea {resize:vertical}
 .radar-direction--east {top:50%;right:2%;transform:translateY(-50%)}
 .radar-point {position:absolute;transform:translate(-50%,-50%);width:32px;height:32px;padding:0;display:grid;place-items:center;border:none;background:transparent}
 .radar-point:focus-visible {z-index:1;outline:2px solid #31574b}
+.radar-point[aria-expanded="true"] {z-index:2}
+.radar-point[aria-expanded="true"] .radar-dot {box-shadow:0 0 0 3px #97b299}
+.radar-company {position:absolute;z-index:1;max-width:min(38%,10rem);padding:0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;font-size:.65rem;line-height:1.35;font-weight:650;color:#253d2d;background:#e8efe8e8}
+.radar-popup {position:absolute;z-index:3;inset:10px 10px auto auto;width:min(17rem,calc(100% - 20px));max-height:72%;overflow:auto;padding:10px 12px;background:#fffdf8;border:1px solid #879e8a;border-radius:10px;box-shadow:0 4px 18px #314f3938}
+.radar-popup--bottom {inset:auto 10px 10px auto}
+.radar-popup-header {display:flex;align-items:start;justify-content:space-between;gap:6px}
+.radar-popup-header h4 {margin:4px 0;color:#253d2d;font-size:1rem;overflow-wrap:anywhere}
+.radar-popup button {padding:5px 8px;min-height:36px}
+.radar-popup-header button {flex:none}
+.radar-popup p {margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .radar-dot {display:inline-block;width:.95em;height:.95em;border:1.5px solid #27372e;border-radius:50%;background:#27372e}
 .radar-dot--done {background:#fff}
 .radar-legend {display:flex;gap:8px 14px;flex-wrap:wrap;font-size:.85rem}
@@ -140,12 +150,12 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.0.0</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.0.1</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
   <form id="radarHeadquartersForm">
-   <label>本社の緯度・経度<input type="text" id="radarHeadquarters" placeholder="例：43.0618, 141.3545" autocomplete="off"></label>
+   <label>本社の緯度・経度<input type="text" id="radarHeadquarters" placeholder="例：(43.0618, 141.3545)" autocomplete="off"></label>
    <div class="buttons">
     <button type="button" id="radarUseHeadquartersPosition">現在地を入力</button>
     <button type="submit" class="primary">本社位置を保存</button>
@@ -286,6 +296,15 @@ textarea {resize:vertical}
    <span class="radar-direction radar-direction--north">北</span><span class="radar-direction radar-direction--east">東</span>
    <span class="radar-direction radar-direction--south">南</span><span class="radar-direction radar-direction--west">西</span>
    <div id="radarMarkers"></div>
+   <section class="radar-popup" id="radarPopup" role="dialog" aria-labelledby="radarPopupCompany" hidden>
+    <div class="radar-popup-header">
+     <h4 id="radarPopupCompany"></h4>
+     <button type="button" id="radarPopupClose">閉じる</button>
+    </div>
+    <p id="radarPopupTime"></p>
+    <p id="radarPopupPurpose"></p>
+    <button type="button" id="radarPopupDetails">訪問詳細を開く</button>
+   </section>
   </div>
   <div class="radar-legend">
    <span><i class="radar-dot" aria-hidden="true"></i>予定・訪問中</span>
@@ -355,7 +374,7 @@ textarea {resize:vertical}
   <details id="visitDestinationSettings">
    <summary>レーダー用の訪問先位置（任意）</summary>
    <p class="hint">地図で確認した緯度・経度を入力してください。座標を含むGoogleマップのリンクも使えます。</p>
-   <label>訪問先の座標<input type="text" name="destinationInput" id="visitDestinationInput" placeholder="例：43.0618, 141.3545" autocomplete="off"></label>
+   <label>訪問先の座標<input type="text" name="destinationInput" id="visitDestinationInput" placeholder="例：(43.0618, 141.3545)" autocomplete="off"></label>
    <a id="visitDestinationMap" target="_blank" rel="noopener" hidden>Googleマップで訪問先を探す</a>
    <button type="button" id="useDestinationPosition">現在地を入力</button>
   </details>
@@ -794,7 +813,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./card-text.js?v=12"></script>
 <script src="./visit-csv.js?v=20"></script>
 <script src="./visit-workflow.js?v=19"></script>
-<script src="./visit-radar.js?v=20"></script>
+<script src="./visit-radar.js?v=20.1"></script>
 <script src="./visits.js?v=20"></script>
 <script src="./screens.js?v=16"></script>
 <script src="./visit-sync.js?v=17"></script>

@@ -8,6 +8,9 @@ const visitRadar = (() => {
  const radians = degrees => degrees * Math.PI / 180;
  const degrees = radians => radians * 180 / Math.PI;
  const earthKm = 6371.0088;
+ const zoomFactor = 1.5;
+ const minRange = .05;
+ const maxRange = Math.ceil(Math.PI * earthKm);
 
  function parsePoint(value) {
   const coordinates = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)\s*[,、]\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)$/iu;
@@ -105,6 +108,9 @@ const visitRadar = (() => {
   const markers = $('radarMarkers');
   const list = $('radarDestinations');
   const scale = $('radarScale');
+  const scaleControls = $('radarScaleControls');
+  const zoomIn = $('radarZoomIn');
+  const zoomOut = $('radarZoomOut');
   const popup = $('radarPopup');
   const popupClose = $('radarPopupClose');
   const popupDetails = $('radarPopupDetails');
@@ -116,6 +122,8 @@ const visitRadar = (() => {
   let current = null;
   let currentState = '';
   let generation = 0;
+  let manualRange = null;
+  let visibleRange = .1;
 
   function headquarters() {
    try {
@@ -223,17 +231,22 @@ const visitRadar = (() => {
     item.relative = relativePosition(point,item.point);
     return Math.max(max,item.relative?.km ?? 0);
    },0);
-   const range = Math.max(.1,Math.ceil(farthest * 10)/10);
+   const range = manualRange ?? Math.max(.1,Math.ceil(farthest * 10)/10);
+   visibleRange = range;
    plot.hidden = !point;
-   scale.hidden = !point;
-   scale.textContent = '外周 ' + formatDistance(range) + ' · 直線距離';
+   scaleControls.hidden = !point;
+   zoomIn.disabled = range <= minRange;
+   zoomOut.disabled = range >= maxRange;
+   const scaleText = '外周 ' + formatDistance(range) + ' · 直線距離';
+   if (scale.textContent !== scaleText) scale.textContent = scaleText;
    if (!entries.length) list.append(node('li','今日の訪問はありません。'));
    for (const item of positions) {
     const {visit,relative} = item;
     const status = visitCsv.stage(visit);
     const done = status === '訪問済み';
     const name = visit.company + (relative ? '（' + positionText(relative) + '）' : '');
-    if (relative) {
+    const inRange = relative && relative.km <= range;
+    if (inRange) {
      const marker = node('button','');
      marker.type = 'button';
      marker.className = 'radar-point';
@@ -256,8 +269,8 @@ const visitRadar = (() => {
     const row = node('li','');
     const button = node('button','');
     const text = node('span','');
-    text.append(node('strong',visit.time + '　' + name),
-     node('small',status + (item.point ? '' : ' · 訪問先の座標未登録')));
+    const detail = !item.point ? ' · 訪問先の座標未登録' : relative && !inRange ? ' · レーダー範囲外' : '';
+    text.append(node('strong',visit.time + '　' + name),node('small',status + detail));
     button.type = 'button';
     button.append(dot(done),text);
     button.onclick = () => openVisit(visit.id);
@@ -266,6 +279,11 @@ const visitRadar = (() => {
    }
    layoutLabels();
    renderPopup();
+  }
+
+  function adjustRange(factor) {
+   manualRange = Math.min(maxRange,Math.max(minRange,visibleRange * factor));
+   draw();
   }
 
   async function locateOrigin() {
@@ -283,9 +301,14 @@ const visitRadar = (() => {
   toggle.onclick = () => {
    panel.hidden = !panel.hidden;
    toggle.setAttribute('aria-expanded',String(!panel.hidden));
-   if (panel.hidden) closePopup();
+   if (panel.hidden) {
+    manualRange = null;
+    closePopup();
+   }
    draw();
   };
+  zoomIn.onclick = () => adjustRange(1/zoomFactor);
+  zoomOut.onclick = () => adjustRange(zoomFactor);
   popupClose.onclick = () => closePopup(true);
   popupDetails.onclick = () => {
    const id = selectedId;
@@ -340,6 +363,7 @@ const visitRadar = (() => {
    generation++;
    current = null;
    currentState = '';
+   manualRange = null;
    panel.hidden = true;
    basis.value = 'headquarters';
    toggle.setAttribute('aria-expanded','false');

@@ -2,7 +2,7 @@
 
 const scope = self.registration.scope;
 const prefix = 'meishi-techo:' + scope + ':';
-const cacheName = prefix + '2.1.3';
+const cacheName = prefix + '2.1.4';
 const entry = new URL('./index.html', scope).href;
 const assets = ['index.html', 'manifest.webmanifest', 'tie-180.png', 'storage.js?v=13', 'exports.js?v=14', 'visit-csv.js?v=20',
  'visit-workflow.js?v=21.3', 'visit-radar.js?v=21.3', 'visit-geocode.js?v=21', 'visits.js?v=21.3', 'screens.js?v=16', 'visit-sync.js?v=17',

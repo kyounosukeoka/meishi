@@ -27,6 +27,12 @@ const visitWorkflow = (() => {
   }).filter(customer => customer.company);
  }
 
+ function visitDuration(visit) {
+  const minutes = Math.floor((Date.parse(visit.endedAt) - Date.parse(visit.startedAt)) / 60000);
+  if (!Number.isFinite(minutes) || minutes < 0) return '算出不可';
+  return minutes === 0 ? '1分未満' : minutes + '分';
+ }
+
  function report(day, visits) {
   const clock = visit => visitCsv.asLocalInput(visit.startedAt).slice(11,16) || visit.time;
   const completed = visits.filter(visit => visitCsv.stage(visit) === '訪問済み')
@@ -39,9 +45,10 @@ const visitWorkflow = (() => {
    if (missing.length) incomplete++;
    const lines = [
     '■ ' + (time ? time + ' ' : '') + visit.company + (visit.unplanned ? '（予定外）' : ''),
+    '訪問時間：' + visitDuration(visit),
     ...required.map(([label,value]) => label + '：' + (value?.trim() || '未入力')),
    ];
-   if (visit.intentOwner) lines.splice(2,0,'誰の用件か：' + visit.intentOwner);
+   if (visit.intentOwner) lines.splice(3,0,'誰の用件か：' + visit.intentOwner);
    if (visit.person) lines.push('面談先：' + visit.person);
    if (visit.checkedItems?.length) lines.push('チェック項目：' + visit.checkedItems.join('、'));
    if (visit.note) lines.push('補足：' + visit.note);

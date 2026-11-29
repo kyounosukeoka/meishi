@@ -170,6 +170,7 @@ const visitSync = (() => {
  }
 
  async function sync(isCard = false) {
+  if (!isCard && !await visitApp.flushAfterSaves()) throw new Error('未保存の訪問記録があります。');
   const label = isCard ? '名刺の文字情報' : '訪問記録';
   const kind = isCard ? 'card' : 'visit';
   const historyKey = 'meishi:' + scope + ':' + kind + '-sync-history';

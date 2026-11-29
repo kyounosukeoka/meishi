@@ -3,6 +3,8 @@
 const visitApp = (() => {
  const planForm = $('visitPlanForm');
  const afterForm = $('visitAfterForm');
+ const afterSaveStatus = $('visitAfterSaveStatus');
+ const afterDrafts = new Map();
  const liveMemo = $('visitLiveMemoText');
  const savedMemo = $('visitSavedMemo');
  const savedMemoText = $('visitSavedMemoText');
@@ -37,6 +39,7 @@ const visitApp = (() => {
  let addressLookup = null;
  let autoPointText = '';
  let afterVersion = '';
+ let visitChanges = 0;
  let linkedIds = new Set();
  let busy = false;
  let session = 0;
@@ -343,6 +346,7 @@ const visitApp = (() => {
     if (input.checked) linkedIds.add(card.id);
     else linkedIds.delete(card.id);
     linkedNames();
+    queueAfterSave();
    };
    label.append(input, node('span', [card.person || '氏名未入力', card.company].filter(Boolean).join(' · ')));
    list.append(label);
@@ -372,6 +376,7 @@ const visitApp = (() => {
   remove.onclick = () => {
    row.remove();
    if (!followUpContainer.children.length) addFollowUp();
+   queueAfterSave();
   };
   row.append(fields, remove);
   followUpContainer.append(row);
@@ -391,17 +396,24 @@ const visitApp = (() => {
   });
  }
 
+ function loadAfterForm(visit) {
+  const draft = afterDrafts.get(visit.id);
+  const values = draft?.values ?? visit;
+  afterVersion = draft?.version ?? visit.version;
+  fillFields(afterForm, afterKeys, values);
+  renderVisitChecks(values.checkedItems);
+  showFollowUps(values.followUpDraft ?? visitCsv.followUps(values));
+  linkedIds = new Set(values.cardIds);
+  afterSaveStatus.textContent = draft?.error || (draft ? '保存中…' : '変更は自動保存されます。');
+ }
+
  function openRecord(id) {
   const visit = lookup(id);
   if (!visit || busy) return;
   show('visitRecord');
   activeId = id;
-  afterVersion = visit.version;
   loadMemo(visit);
-  fillFields(afterForm, afterKeys, visit);
-  renderVisitChecks(visit.checkedItems);
-  showFollowUps(visitCsv.followUps(visit));
-  linkedIds = new Set(visit.cardIds);
+  loadAfterForm(visit);
   $('visitCardSearch').value = '';
   $('visitCardPicker').open = false;
   updateRecord();
@@ -525,6 +537,7 @@ const visitApp = (() => {
 
  async function refresh() {
   const currentSession = session;
+  const changesAtStart = visitChanges;
   const key = appKey;
   const lock = appLock;
   const state = await storage.read(false);
@@ -534,7 +547,7 @@ const visitApp = (() => {
    return;
   }
   const latest = await storage.unpack(state.visits, key, 'visit');
-  if (currentSession !== session || lock?.id !== appLock?.id) return;
+  if (currentSession !== session || lock?.id !== appLock?.id || changesAtStart !== visitChanges) return;
   visits = latest;
   if (currentScreen === 'visits') renderHub();
  }
@@ -572,6 +585,7 @@ const visitApp = (() => {
     else store.delete(id);
    }, {revision: state.revision, lock: state.lock});
    if (currentSession !== session || lock?.id !== appLock?.id) return false;
+   visitChanges++;
    visits = visits.filter(item => item.id !== id);
    if (visit) visits.push(visit);
    return true;
@@ -859,8 +873,15 @@ const visitApp = (() => {
   }));
  }
 
- $('editVisitPlan').onclick = () => {
-  const visit = lookup(activeId);
+ async function visitForRecordAction() {
+  const id = activeId;
+  if (busy) return null;
+  if (!await flushAfterSave(id) || busy || currentScreen !== 'visitRecord' || activeId !== id) return null;
+  return lookup(id);
+ }
+
+ $('editVisitPlan').onclick = async () => {
+  const visit = await visitForRecordAction();
   if (visit) openPlan(visit);
  };
  $('cancelVisit').onclick = async () => {
@@ -873,8 +894,8 @@ const visitApp = (() => {
   }
  };
  $('deleteVisit').onclick = async () => {
-  const visit = lookup(activeId);
-  if (!visit || busy || !confirm('この訪問記録を削除しますか？')) return;
+  const visit = await visitForRecordAction();
+  if (!visit || !confirm('この訪問記録を削除しますか？')) return;
   if (await runAction(() => updateVisit(visit.id, visit.version, () => null))) {
    memoDrafts.delete(visit.id);
    for (let i=pageHistory.length-1; i>=0; i--) {
@@ -910,8 +931,8 @@ const visitApp = (() => {
   }
  };
  $('resumeVisit').onclick = async () => {
-  const visit = lookup(activeId);
-  if (!visit?.startedAt || visitStage(visit) !== '訪問済み' || busy) return;
+  const visit = await visitForRecordAction();
+  if (!visit?.startedAt || visitStage(visit) !== '訪問済み') return;
   if (await runAction(() => updateVisit(visit.id, visit.version, old => ({...old, endedAt:'', completed:false})))) {
    afterVersion = lookup(visit.id).version;
    loadMemo(lookup(visit.id));
@@ -920,27 +941,79 @@ const visitApp = (() => {
  };
  $('addFollowUp').onclick = () => addFollowUp().focus();
  $('visitCardSearch').oninput = renderCardPicker;
- afterForm.onsubmit = async event => {
-  event.preventDefault();
+ function queueAfterSave() {
   const visit = lookup(activeId);
-  if (!visit || visitStage(visit) !== '訪問済み' || busy) return;
-  const values = readFields(afterForm, afterKeys);
-  const followUps = readFollowUps().map(({date,task}) => ({date,task:task.trim()})).filter(item => item.date || item.task);
-  if (followUps.some(item => !visitCsv.date(item.date) || !item.task)) {
-   message('対応予定ごとに、期限と内容を両方入力してください。');
-   return;
+  if (!visit || currentScreen !== 'visitRecord' || visitStage(visit) !== '訪問済み') return;
+  const id = visit.id;
+  let draft = afterDrafts.get(id);
+  if (!draft) {
+   draft = {version:afterVersion};
+   afterDrafts.set(id,draft);
   }
-  const followUpDate = followUps[0]?.date || '';
-  const followUpTask = followUps[0]?.task || '';
-  const cardIds = [...linkedIds];
-  const checkedItems = readVisitChecks();
-  if (await runAction(() => updateVisit(visit.id, afterVersion, old =>
-   ({...old, ...values, followUps, followUpDate, followUpTask, cardIds,checkedItems})))) {
-   const saved = lookup(visit.id);
-   afterVersion = saved.version;
-   renderVisitChecks(saved.checkedItems);
-   message('訪問後の内容を保存しました。');
-  }
+  const reminders = readFollowUps().map(({date,task}) => ({date,task:task.trim()})).filter(item => item.date || item.task);
+  const followUps = reminders.filter(item => visitCsv.date(item.date) && item.task);
+  draft.values = {
+   ...readFields(afterForm, afterKeys), followUps, followUpDate:followUps[0]?.date || '', followUpTask:followUps[0]?.task || '',
+   followUpDraft:reminders.length > followUps.length ? reminders : null, cardIds:[...linkedIds], checkedItems:readVisitChecks(),
+  };
+  draft.error = '';
+  afterSaveStatus.textContent = '保存中…';
+  clearTimeout(draft.timer);
+  if (!draft.pending) draft.timer = setTimeout(() => flushAfterSave(id), 350);
+ }
+
+ function flushAfterSave(id = activeId) {
+  const draft = afterDrafts.get(id);
+  if (!draft) return Promise.resolve(true);
+  clearTimeout(draft.timer);
+  if (draft.pending) return draft.pending;
+  const visible = () => currentScreen === 'visitRecord' && activeId === id;
+  if (visible()) afterSaveStatus.textContent = '保存中…';
+  draft.pending = (async () => {
+   try {
+    while (afterDrafts.get(id) === draft) {
+     const values = draft.values;
+     const saved = await updateVisit(id,draft.version,old => {
+      if (!old || visitStage(old) !== '訪問済み') return undefined;
+      const next = {...old,...values};
+      if (!next.followUpDraft) delete next.followUpDraft;
+      return next;
+     });
+     if (afterDrafts.get(id) !== draft) return false;
+     if (!saved) throw new Error('訪問後の内容を保存できませんでした。');
+     draft.version = lookup(id).version;
+     if (activeId === id) afterVersion = draft.version;
+     if (draft.values !== values) continue;
+     afterDrafts.delete(id);
+     if (visible()) afterSaveStatus.textContent = '自動保存しました。';
+     if (currentScreen === 'visits') renderHub();
+     return true;
+    }
+    return false;
+   } catch (error) {
+    if (afterDrafts.get(id) !== draft) return false;
+    draft.error = '自動保存できませんでした。' + (error?.message || '「今すぐ保存」で再試行してください。');
+    if (visible()) afterSaveStatus.textContent = draft.error;
+    else message(draft.error);
+    return false;
+   } finally {
+    draft.pending = null;
+   }
+  })();
+  return draft.pending;
+ }
+
+ async function flushAfterSaves() {
+  return (await Promise.all([...afterDrafts.keys()].map(id => flushAfterSave(id)))).every(Boolean);
+ }
+
+ afterForm.oninput = event => {
+  if (afterKeys.includes(event.target.name) || followUpContainer.contains(event.target)) queueAfterSave();
+ };
+ checkOptions.onchange = queueAfterSave;
+ afterForm.onsubmit = event => {
+  event.preventDefault();
+  if (!busy) return flushAfterSave();
  };
 
  function downloadCsv(content, name) {
@@ -959,6 +1032,7 @@ const visitApp = (() => {
  $('exportVisitCsv').onclick = async () => {
   const currentDay = day;
   if (await runAction(async () => {
+   if (!await flushAfterSaves()) return false;
    await refresh();
    if (currentScreen !== 'visits') return false;
    const daily = visits.filter(visit => visit.date === currentDay).sort((a,b) => a.time.localeCompare(b.time));
@@ -1032,11 +1106,13 @@ const visitApp = (() => {
   timer = setTimeout(tick, 60000 - Date.now() % 60000);
  }
  document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && currentScreen === 'visits') {
+  if (document.hidden) flushAfterSaves();
+  else if (currentScreen === 'visits') {
    stopTimer();
    tick();
   }
  });
+ window.addEventListener('pagehide', flushAfterSaves);
 
  function render(screen) {
   stopTimer();
@@ -1060,8 +1136,7 @@ const visitApp = (() => {
     coordinates:destinationInput.value,destinationOpen:destinationSettings.open, autoPointText,
     addressStatus:addressLookup ? '' : addressStatus.textContent};
   } else if (state.screen === 'visitRecord') {
-   state.visitRecord = {id: activeId, version: afterVersion, fields: readFields(afterForm, afterKeys), followUps: readFollowUps(),
-    checkedItems:readVisitChecks(), cardIds: [...linkedIds], picker: $('visitCardPicker').open, query: $('visitCardSearch').value};
+   state.visitRecord = {id:activeId, picker:$('visitCardPicker').open, query:$('visitCardSearch').value};
   }
  }
 
@@ -1087,12 +1162,10 @@ const visitApp = (() => {
   if (state.visitRecord) {
    const record = state.visitRecord;
    activeId = record.id;
-   afterVersion = record.version;
-   loadMemo(lookup(activeId));
-   fillFields(afterForm, afterKeys, record.fields);
-   renderVisitChecks(record.checkedItems);
-   showFollowUps(record.followUps);
-   linkedIds = new Set(record.cardIds);
+   const visit = lookup(activeId);
+   if (!visit) return;
+   loadMemo(visit);
+   loadAfterForm(visit);
    $('visitCardSearch').value = record.query;
    $('visitCardPicker').open = record.picker;
    updateRecord();
@@ -1112,6 +1185,9 @@ const visitApp = (() => {
   locatingParking.clear();
   linkedIds.clear();
   memoDrafts.clear();
+  for (const draft of afterDrafts.values()) clearTimeout(draft.timer);
+  afterDrafts.clear();
+  afterSaveStatus.textContent = '';
   liveMemo.value = '';
   savedMemo.open = false;
   savedMemoText.textContent = '';
@@ -1161,6 +1237,11 @@ const visitApp = (() => {
    if (reminders !== undefined && (!Array.isArray(reminders) || reminders.some(item =>
     typeof item?.date !== 'string' || !visitCsv.date(item.date) || typeof item.task !== 'string' || !item.task.trim()))) throw new Error();
    const followUps = reminders?.map(({date,task}) => ({date,task}));
+   const draft = record.followUpDraft;
+   if (draft !== undefined && (!Array.isArray(draft) || draft.some(item =>
+    typeof item?.date !== 'string' || (item.date && !visitCsv.date(item.date)) ||
+    typeof item.task !== 'string' || (!item.date && !item.task.trim())))) throw new Error();
+   const followUpDraft = draft?.map(({date,task}) => ({date,task}));
    const checkedItems = record.checkedItems === undefined ? [] : visitCsv.checklist(record.checkedItems);
    const destination = visitCsv.coordinates(record.destination?.latitude,record.destination?.longitude);
    if (record.destination != null && !destination) throw new Error();
@@ -1172,9 +1253,9 @@ const visitApp = (() => {
     cardIds:[...new Set(record.cardIds)], unplanned:record.unplanned === true,
     visitor:record.visitor || '',intentOwner:record.intentOwner || '',result:record.result || '',
     ...(record.inVisitNote ? {inVisitNote:record.inVisitNote} : {}), ...(checkedItems.length ? {checkedItems} : {}),
-    ...(destination ? {destination} : {})};
+    ...(followUpDraft?.length ? {followUpDraft} : {}), ...(destination ? {destination} : {})};
   });
  }
 
- return {render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, isBusy:()=>busy};
+ return {render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isBusy:()=>busy};
 })();

@@ -181,9 +181,10 @@ $('passwordForm').onsubmit = event => {
 $('disableLock').onclick = () => {
  if (confirm('起動ロックを解除し、端末内の名刺と訪問記録を暗号化なしで保存しますか？')) updateLock(null);
 };
-$('lockNow').onclick = () => {
+$('lockNow').onclick = async () => {
+ const saved = await visitApp.flushAfterSaves();
  enterLocked(appLock);
- message('');
+ message(saved ? '' : '直前の訪問後の入力を保存できませんでした。');
 };
 
 $('backupForm').onsubmit = event => {
@@ -195,6 +196,7 @@ $('backupForm').onsubmit = event => {
  }
  clearResult('backupResult');
  busy(event.currentTarget, async () => {
+  if (!await visitApp.flushAfterSaves()) throw new Error('未保存の訪問記録があります。');
   const lockId = appLock?.id;
   const state = await storage.read();
   if (state.lock?.id !== lockId) {

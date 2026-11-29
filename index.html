@@ -177,7 +177,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.4</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.5</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -462,6 +462,7 @@ textarea {resize:vertical}
  <form id="visitAfterForm" hidden>
   <div class="panel">
    <h3>訪問後のメモ</h3>
+   <p id="visitAfterSaveStatus" class="hint" role="status">変更は自動保存されます。</p>
    <fieldset id="visitCheckFieldset" hidden>
     <legend>チェック項目</legend>
     <div class="visit-check-options" id="visitCheckOptions"></div>
@@ -480,7 +481,7 @@ textarea {resize:vertical}
     <div class="visit-card-choices" id="visitCardChoices"></div>
    </details>
   </div>
-  <button type="submit" class="primary">訪問後の内容を保存</button>
+  <button type="submit">今すぐ保存</button>
  </form>
 </section>
 
@@ -707,6 +708,7 @@ function pageState() {
  return state;
 }
 function show(screen, nextMode = mode) {
+ if (currentScreen === 'visitRecord' && screen !== 'visitRecord' && screen !== 'locked') visitApp.flushAfterSave();
  if (screen === 'locked') {
   pageHistory.length = 0;
  } else if (currentScreen && currentScreen !== 'locked' &&
@@ -732,6 +734,7 @@ function renderScreen(screen, nextMode) {
 }
 function goBack() {
  if (navigationBlocked() || !pageHistory.length) return;
+ if (currentScreen === 'visitRecord') visitApp.flushAfterSave();
  const previous = pageHistory.pop();
  if (previous.screen === 'editor') {
   populateEditor(previous.draft, previous.saved);
@@ -877,7 +880,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.3"></script>
 <script src="./visit-radar.js?v=21.3"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=21.3"></script>
-<script src="./screens.js?v=16"></script>
-<script src="./visit-sync.js?v=17"></script>
+<script src="./visits.js?v=21.5"></script>
+<script src="./screens.js?v=21.5"></script>
+<script src="./visit-sync.js?v=21.5"></script>
 </body></html>

@@ -2,14 +2,12 @@
 
 const visitSync = (() => {
  const scope = location.pathname.replace(/index\.html$/, '');
- const settingsKey = 'meishi:' + scope + ':visit-sync-settings';
+ const projectUrl = "https://iimwbuykznylyrauwvyu.supabase.co";
+ const publishableKey = "sb_publishable_ff-aeS96bLMCdBjRGTLqUQ_8ygzqeE-";
  const panel = $('visitSync');
  const status = $('visitSyncStatus');
  const conflictList = $('visitSyncConflicts');
  const resolution = $('visitSyncConflict');
- const settingsForm = $('visitSyncForm');
- const urlInput = $('visitSyncUrl');
- const keyInput = $('visitSyncKey');
  const login = $('visitSyncLogin');
  const logout = $('visitSyncLogout');
  const synchronize = $('visitSyncNow');
@@ -21,11 +19,6 @@ const visitSync = (() => {
 
  function readSaved(key) {
   try {return JSON.parse(localStorage.getItem(key) || 'null')} catch {return null}
- }
-
- function configuration(url, key) {
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/u.test(url) || !/^sb_publishable_[\w-]+$/u.test(key)) return null;
-  return {url:new URL(url).origin,key};
  }
 
  function setBusy(value) {
@@ -57,14 +50,10 @@ const visitSync = (() => {
  }
 
  async function client() {
-  const saved = readSaved(settingsKey);
-  const settings = configuration(saved?.url || '',saved?.key || '');
-  if (!settings) throw new Error('プロジェクトURLと公開用キーを保存してください。');
-  if (connection?.key === settings.key && connection.url === settings.url) return connection;
-  const library = await loadSdk();
-  if (connection) await connection.api.auth.stopAutoRefresh();
-  const api = library.createClient(settings.url,settings.key,{auth:{flowType:'pkce'}});
-  connection = {...settings,api};
+  if (!connection) {
+   const library = await loadSdk();
+   connection ??= {url:projectUrl,api:library.createClient(projectUrl,publishableKey,{auth:{flowType:'pkce'}})};
+  }
   return connection;
  }
 
@@ -232,20 +221,6 @@ const visitSync = (() => {
  }
 
  if (panel) {
-  const saved = readSaved(settingsKey);
-  urlInput.value = saved?.url || '';
-  keyInput.value = saved?.key || '';
-  settingsForm.onsubmit = event => {
-   event.preventDefault();
-   const settings = configuration(urlInput.value.trim(),keyInput.value.trim());
-   if (!settings) {
-    status.textContent = 'SupabaseのプロジェクトURLと sb_publishable_ で始まる公開用キーを入力してください。';
-    return;
-   }
-   localStorage.setItem(settingsKey,JSON.stringify(settings));
-   showConflicts([]);
-   status.textContent = '接続設定を保存しました。Googleでログインしてください。';
-  };
   login.onclick = () => run(async () => {
    const {api} = await client();
    const redirectTo = new URL(scope,location.origin).href;
@@ -261,7 +236,7 @@ const visitSync = (() => {
   });
   synchronize.onclick = () => run(sync);
   synchronizeCards.onclick = () => run(() => sync(true));
-  if (saved && new URLSearchParams(location.search).has('code')) {
+  if (new URLSearchParams(location.search).has('code')) {
    status.textContent = 'Googleログインを確認しています。';
    client().then(async ({api}) => {
     const {data,error} = await api.auth.getSession();

@@ -20,7 +20,7 @@ const visitApp = (() => {
  const planContact = $('visitPlanContact');
  const addressStatus = $('visitCardPlanPosition');
  const planKeys = ['date', 'time', 'company', 'person', 'place', 'purpose'];
- const visitContextKeys = ['visitor','intentOwner'];
+ const visitContextKeys = ['visitor','visitorRole','intentOwner'];
  const afterKeys = ['note','result'];
  const legacyAfterKeys = ['note', 'followUpDate', 'followUpTask'];
  const followUpContainer = $('visitFollowUps');
@@ -192,6 +192,7 @@ const visitApp = (() => {
   summary.append(node('p', (visit.unplanned ? '予定外　' : '予定　') + showSchedule(visit)), node('h3', radar.companyName(visit)));
   if (visit.person) summary.append(node('p', '担当者　' + visit.person));
   if (visit.visitor) summary.append(node('p', '訪問した人　' + visit.visitor));
+  if (visit.visitorRole) summary.append(node('p', '訪問者の役職　' + visit.visitorRole));
   if (visit.intentOwner) summary.append(node('p', '誰の用件か　' + visit.intentOwner));
   const address = visitPlaceLink(visit.place);
   if (address) {
@@ -1252,6 +1253,7 @@ const visitApp = (() => {
     location:readLocation(record.location),parkedAt,parkingLocation,...(followUps && {followUps}),
     cardIds:[...new Set(record.cardIds)], unplanned:record.unplanned === true,
     visitor:record.visitor || '',intentOwner:record.intentOwner || '',result:record.result || '',
+    ...(record.visitorRole?.trim() ? {visitorRole:record.visitorRole.trim()} : {}),
     ...(record.inVisitNote ? {inVisitNote:record.inVisitNote} : {}), ...(checkedItems.length ? {checkedItems} : {}),
     ...(followUpDraft?.length ? {followUpDraft} : {}), ...(destination ? {destination} : {})};
   });

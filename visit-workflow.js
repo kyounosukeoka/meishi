@@ -48,7 +48,8 @@ const visitWorkflow = (() => {
     '訪問時間：' + visitDuration(visit),
     ...required.map(([label,value]) => label + '：' + (value?.trim() || '未入力')),
    ];
-   if (visit.intentOwner) lines.splice(3,0,'誰の用件か：' + visit.intentOwner);
+   lines.splice(3,0,'役職：' + (visit.visitorRole?.trim() || '未入力'));
+   if (visit.intentOwner) lines.splice(4,0,'誰の用件か：' + visit.intentOwner);
    if (visit.person) lines.push('面談先：' + visit.person);
    if (visit.checkedItems?.length) lines.push('チェック項目：' + visit.checkedItems.join('、'));
    if (visit.note) lines.push('補足：' + visit.note);

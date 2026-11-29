@@ -14,6 +14,7 @@ const visitCsv = (() => {
   ['inVisitNote','訪問中のメモ'],
   ['checkedItems','訪問後のチェック項目'],
   ['destinationLatitude','訪問先の緯度'], ['destinationLongitude','訪問先の経度'],
+  ['visitorRole','訪問者の役職'],
  ];
  const exampleId = '記入例（取り込み対象外）';
  const pad = value => String(value).padStart(2,'0');
@@ -167,7 +168,7 @@ const visitCsv = (() => {
   const trimKeys = ['id','date','time','company','person','place','purpose','stage','startedAt','endedAt',
    'followUpDate','latitude','longitude','accuracy','locationAt','cardIds',
    'parkedAt','parkingLatitude','parkingLongitude','parkingAccuracy','parkingLocationAt','extraFollowUps',
-   'unplanned','visitor','intentOwner','destinationLatitude','destinationLongitude'];
+   'unplanned','visitor','visitorRole','intentOwner','destinationLatitude','destinationLongitude'];
   for (const key of trimKeys) if (typeof row[key] === 'string') row[key] = row[key].trim();
   function fail(message) {throw new Error(rowNumber + '行目：' + message)}
   const visitDate = date(row.date);
@@ -238,13 +239,14 @@ const visitCsv = (() => {
    followUpDate:reminders[0]?.date || '',followUpTask:reminders[0]?.task || '',
    cancelled:row.stage === '中止',completed:row.stage === '訪問済み' || Boolean(endedAt),location,cardIds,
    unplanned:row.unplanned === '予定外', visitor:row.visitor, intentOwner:row.intentOwner, result:row.result,
+   ...(row.visitorRole ? {visitorRole:row.visitorRole} : {}),
    inVisitNote:row.inVisitNote,checkedItems,...(destination ? {destination} : {})};
  }
 
  function parse(text) {
   const [header, ...data] = splitRows(text.replace(/^\uFEFF/u,''));
   const labels = columns.map(([, label]) => label);
-  const expected = [18,24,28,29,30].includes(header?.length) ? labels.slice(0,header.length) : labels;
+  const expected = [18,24,28,29,30,32].includes(header?.length) ? labels.slice(0,header.length) : labels;
   if (!header || header.length !== expected.length || expected.some(label => !header.includes(label))) {
    throw new Error('訪問CSVの列名を確認してください。「取り込み用ひな形を出力」から取得できます。');
   }

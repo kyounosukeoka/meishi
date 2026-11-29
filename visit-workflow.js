@@ -82,7 +82,13 @@ const visitWorkflow = (() => {
    for (const item of matches.slice(page*pageSize,(page+1)*pageSize)) {
     const row = node('tr','');
     const detail = node('td',item.company);
-    if (item.person || item.place) detail.append(node('small',[item.person,item.place].filter(Boolean).join(' · ')));
+    if (item.person) detail.append(node('small',item.person));
+    const address = visitPlaceLink(item.place);
+    if (address) {
+     const placeLine = node('small','');
+     placeLine.append(address);
+     detail.append(placeLine);
+    }
     const cell = node('td','');
     const time = document.createElement('input');
     time.type = 'time';

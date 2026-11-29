@@ -116,6 +116,7 @@ const visitRadar = (() => {
   const popupDetails = $('radarPopupDetails');
   const popupCompany = $('radarPopupCompany');
   const popupTime = $('radarPopupTime');
+  const popupPlace = $('radarPopupPlace');
   const popupPurpose = $('radarPopupPurpose');
   const plotted = new Map();
   let selectedId = null;
@@ -182,6 +183,10 @@ const visitRadar = (() => {
   function renderPopup() {
    const registration = plotted.get(selectedId);
    popup.hidden = !registration;
+   popupPlace.replaceChildren();
+   const address = visitPlaceLink(registration?.visit.place);
+   popupPlace.hidden = !address;
+   if (address) popupPlace.append(address);
    if (!registration) {
     selectedId = null;
     popupCompany.textContent = popupTime.textContent = popupPurpose.textContent = '';
@@ -268,6 +273,7 @@ const visitRadar = (() => {
      markers.append(marker,label);
     }
     const row = node('li','');
+    row.className = 'visit-list-entry';
     const button = node('button','');
     const text = node('span','');
     const detail = !item.point ? ' · 訪問先の座標未登録' : relative && !inRange ? ' · レーダー範囲外' : '';
@@ -276,6 +282,8 @@ const visitRadar = (() => {
     button.append(dot(done),text);
     button.onclick = () => openVisit(visit.id);
     row.append(button);
+    const address = visitPlaceLink(visit.place);
+    if (address) row.append(address);
     list.append(row);
    }
    layoutLabels();

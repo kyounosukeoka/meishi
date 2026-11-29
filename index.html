@@ -79,6 +79,11 @@ textarea {resize:vertical}
 .follow-up-remove {min-height:44px;padding:5px 10px;font-size:.875rem}
 .visit-list {list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .visit-list button {width:100%;text-align:left;min-height:54px}
+.visit-place-link {margin-right:0;overflow-wrap:anywhere}
+.visit-list-entry {border:1px solid #a2afa3;border-radius:9px;background:#fffdf8}
+.visit-list-entry > button {display:block;background:transparent;border:0;border-radius:inherit}
+.visit-list-entry > .visit-place-link {display:flex;align-items:center;width:fit-content;max-width:100%;min-height:44px;padding:5px 14px;font-size:.875rem}
+#visitPlanPlaceMap {display:inline-flex;align-items:center;min-height:44px;margin-top:-10px}
 .visit-list .visit-list-completed {background:#e6e8e7;border-color:#818a85;box-shadow:inset 3px 0 #6d7671}
 .visit-list .visit-list-overdue {background:#fbe3e3;border-color:#b95659;box-shadow:inset 3px 0 #b13d43}
 .visit-list .visit-list-overdue small:first-of-type {color:#8c2930;font-weight:600}
@@ -172,7 +177,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.2</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.3</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -323,6 +328,7 @@ textarea {resize:vertical}
      <button type="button" id="radarPopupClose">閉じる</button>
     </div>
     <p id="radarPopupTime"></p>
+    <p id="radarPopupPlace" hidden></p>
     <p id="radarPopupPurpose"></p>
     <button type="button" id="radarPopupDetails">訪問詳細を開く</button>
    </section>
@@ -406,6 +412,7 @@ textarea {resize:vertical}
    <label>訪問会社名<input type="text" name="company" required></label>
    <label>担当者名（任意）<input type="text" name="person"></label>
    <label>訪問場所（任意）<input type="text" name="place" placeholder="住所・支店名など"></label>
+   <a id="visitPlanPlaceMap" class="visit-place-link" target="_blank" rel="noopener" hidden>住所をGoogleマップで開く</a>
    <label>訪問した人（任意）<input name="visitor" placeholder="例：先輩の氏名、自分の氏名"></label>
    <label>誰の用件か（任意）<input name="intentOwner" placeholder="例：先方の総務担当者、当社の営業担当"></label>
   </details>
@@ -567,6 +574,16 @@ form.addEventListener('reset', () => {
  photoPromptStatus.textContent = '';
 });
 function node(tag,s){const n=document.createElement(tag);n.textContent=s;return n}
+function visitPlaceLink(place) {
+ const address = (place ?? '').trim();
+ if (!address) return null;
+ const link = node('a',address);
+ link.className = 'visit-place-link';
+ link.href = mapSearch + encodeURIComponent(address);
+ link.target = '_blank';
+ link.rel = 'noopener';
+ return link;
+}
 async function readCards() {
  const state = await storage.read();
  if (state.lock?.id !== appLock?.id) {
@@ -857,10 +874,10 @@ if('serviceWorker' in navigator && window.isSecureContext){
 </script>
 <script src="./card-text.js?v=12"></script>
 <script src="./visit-csv.js?v=20"></script>
-<script src="./visit-workflow.js?v=19"></script>
-<script src="./visit-radar.js?v=21.2"></script>
+<script src="./visit-workflow.js?v=21.3"></script>
+<script src="./visit-radar.js?v=21.3"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=21.2"></script>
+<script src="./visits.js?v=21.3"></script>
 <script src="./screens.js?v=16"></script>
 <script src="./visit-sync.js?v=17"></script>
 </body></html>

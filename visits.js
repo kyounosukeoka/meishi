@@ -83,8 +83,15 @@ const visitApp = (() => {
   hero.hidden = !featured;
   if (featured) {
    const status = featured.startedAt ? '訪問中' : scheduledAt(featured) <= now ? '訪問予定時刻になりました' : '次の訪問';
-   hero.append(node('p', status + ' · ' + featured.time), node('h3', radar.companyName(featured)),
-    node('p', [featured.place, featured.person].filter(Boolean).join(' · ')), node('p', featured.purpose));
+   hero.append(node('p', status + ' · ' + featured.time), node('h3', radar.companyName(featured)));
+   const address = visitPlaceLink(featured.place);
+   if (address || featured.person) {
+    const contact = node('p','');
+    if (address) contact.append(address);
+    if (featured.person) contact.append((address ? ' · ' : '') + featured.person);
+    hero.append(contact);
+   }
+   hero.append(node('p', featured.purpose));
    const button = node('button', featured.startedAt ? '訪問記録を開く' : '訪問開始');
    button.type = 'button';
    button.className = 'primary visit-primary';
@@ -129,14 +136,15 @@ const visitApp = (() => {
   list.className = 'visit-list';
   for (const visit of entries) {
    const row = node('li', '');
+   row.className = 'visit-list-entry';
    const button = node('button', '');
    button.type = 'button';
    button.disabled = busy;
    const state = visitStage(visit);
    const overdue = state === '予定' && scheduledAt(visit) <= now;
-   if (state === '訪問済み') button.classList.add('visit-list-completed');
-   else if (state === '中止') button.classList.add('visit-list-cancelled');
-   else if (overdue) button.classList.add('visit-list-overdue');
+   if (state === '訪問済み') row.classList.add('visit-list-completed');
+   else if (state === '中止') row.classList.add('visit-list-cancelled');
+   else if (overdue) row.classList.add('visit-list-overdue');
 
    const nextDeadline = visitCsv.followUps(visit).map(item => item.date).filter(Boolean).sort()[0];
    const label = overdue ? '予定時刻を過ぎています' : state;
@@ -145,6 +153,8 @@ const visitApp = (() => {
    if (visit.purpose) button.append(node('small', visit.purpose));
    button.onclick = () => openRecord(visit.id);
    row.append(button);
+   const address = visitPlaceLink(visit.place);
+   if (address) row.append(address);
    list.append(row);
   }
   return list;
@@ -180,7 +190,12 @@ const visitApp = (() => {
   if (visit.person) summary.append(node('p', '担当者　' + visit.person));
   if (visit.visitor) summary.append(node('p', '訪問した人　' + visit.visitor));
   if (visit.intentOwner) summary.append(node('p', '誰の用件か　' + visit.intentOwner));
-  if (visit.place) summary.append(node('p', '訪問場所　' + visit.place));
+  const address = visitPlaceLink(visit.place);
+  if (address) {
+   const placeLine = node('p','訪問場所　');
+   placeLine.append(address);
+   summary.append(placeLine);
+  }
   summary.append(node('p', '訪問目的・用件　' + (visit.purpose || '未入力')));
   if (visit.parkedAt) summary.append(parkingSummary(visit));
   if (visit.startedAt) summary.append(node('p', '開始　' + displayTime.format(new Date(visit.startedAt))));
@@ -436,7 +451,10 @@ const visitApp = (() => {
   const {company,person,place,date} = readFields(planForm,['company','person','place','date']);
   $('visitCardPlanCompany').textContent = company;
   $('visitCardPlanPerson').textContent = person !== company ? person : '';
-  $('visitCardPlanPlace').textContent = place;
+  const address = visitPlaceLink(place);
+  const placeLine = $('visitCardPlanPlace');
+  placeLine.replaceChildren();
+  if (address) placeLine.append(address);
   $('visitCardPlanDate').textContent = date ? '訪問日 ' + date.replace(/-/g,'/') : '';
  }
 
@@ -477,10 +495,16 @@ const visitApp = (() => {
 
  function updateDestinationMapLink() {
   const {company,place} = readFields(planForm,['company','place']);
+  const placeMap = $('visitPlanPlaceMap');
+  placeMap.hidden = !place;
+  if (place) placeMap.href = mapSearch + encodeURIComponent(place);
+  else placeMap.removeAttribute('href');
+
   const query = [company,place].filter(Boolean).join(' ');
   const link = $('visitDestinationMap');
   link.hidden = !query;
   if (query) link.href = mapSearch + encodeURIComponent(query);
+  else link.removeAttribute('href');
  }
 
  function drawPlanControls(visit) {
@@ -1092,6 +1116,7 @@ const visitApp = (() => {
   savedMemo.open = false;
   savedMemoText.textContent = '';
   planForm.reset();
+  updateDestinationMapLink();
   afterForm.reset();
   checkOptions.replaceChildren();
   checkName.value = '';

@@ -73,8 +73,8 @@ const visitSync = (() => {
 
  function showConflicts(conflicts, context) {
   conflictContext = conflicts.length ? context : undefined;
-  conflictList.replaceChildren(...conflicts.map(record => node('li',
-   [record.date,record.time,record.company,record.person].filter(Boolean).join(' '))));
+  conflictList.replaceChildren(...conflicts.map(record => node('li', visitApp.isDayMemo(record) ?
+   record.date + ' 当日のメモ' : [record.date,record.time,record.company,record.person].filter(Boolean).join(' '))));
   conflictList.hidden = $('visitSyncResolution').hidden = !conflicts.length;
   resolution.value = '';
  }
@@ -160,7 +160,7 @@ const visitSync = (() => {
 
  async function sync(isCard = false) {
   if (!isCard && !await visitApp.flushAfterSaves()) throw new Error('未保存の訪問記録があります。');
-  const label = isCard ? '名刺の文字情報' : '訪問記録';
+  const label = isCard ? '名刺の文字情報' : '訪問記録・当日のメモ';
   const kind = isCard ? 'card' : 'visit';
   const historyKey = 'meishi:' + scope + ':' + kind + '-sync-history';
   const tableName = isCard ? 'meishi_cards' : 'meishi_visits';

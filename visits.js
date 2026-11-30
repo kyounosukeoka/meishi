@@ -2,6 +2,12 @@
 
 const visitApp = (() => {
  const planForm = $('visitPlanForm');
+ const dayMemoButton = $('openVisitDayMemo');
+ const dayMemoForm = $('visitDayMemoForm');
+ const dayMemoText = $('visitDayMemoText');
+ const dayMemoStatus = $('visitDayMemoStatus');
+ const dayMemos = new Map();
+ const dayMemoDrafts = new Map();
  const afterForm = $('visitAfterForm');
  const afterSaveStatus = $('visitAfterSaveStatus');
  const afterDrafts = new Map();
@@ -56,6 +62,8 @@ const visitApp = (() => {
  };
  const scheduledAt = visit => Date.parse(visitCsv.timestamp(visit.time, visit.date));
  const lookup = id => visits.find(visit => visit.id === id);
+ const dayMemoId = date => 'day-memo:' + date;
+ const isDayMemo = record => record?.kind === 'dayMemo';
  const visitStage = visitCsv.stage;
  const fold = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
  const showSchedule = visit => visit.date + ' ' + visitCsv.scheduleLabel(visit);
@@ -78,6 +86,7 @@ const visitApp = (() => {
   if (!day || day === lastToday) day = dateNow;
   lastToday = dateNow;
   $('visitDay').value = day;
+  renderDayMemo();
   const daily = visits.filter(visit => visit.date === day).sort(visitCsv.compareSchedule);
   const openVisits = visits.filter(visit => visit.date !== day && visitStage(visit) === '訪問中');
   const now = Date.now();
@@ -134,6 +143,55 @@ const visitApp = (() => {
    'この日の訪問済みの記録はまだありません。';
   radar.draw();
  }
+
+ function renderDayMemo() {
+  if (dayMemoForm.hidden) return;
+  const memo = dayMemos.get(day);
+  const draft = dayMemoDrafts.get(day);
+  const text = draft?.text ?? memo?.text ?? '';
+  $('visitDayMemoDate').textContent = '（' + day + '）';
+  if (dayMemoText.value !== text) dayMemoText.value = text;
+  dayMemoText.readOnly = busy;
+  $('saveVisitDayMemo').disabled = busy || !draft;
+  dayMemoStatus.textContent = draft?.error || (draft ? '未保存の変更があります。' : memo ? '保存済み' : '');
+ }
+
+ dayMemoButton.onclick = () => {
+  dayMemoForm.hidden = !dayMemoForm.hidden;
+  dayMemoButton.setAttribute('aria-expanded', String(!dayMemoForm.hidden));
+  renderDayMemo();
+  if (!dayMemoForm.hidden) dayMemoText.focus();
+ };
+ dayMemoText.oninput = () => {
+  const draft = dayMemoDrafts.get(day);
+  const memo = dayMemos.get(day);
+  if (dayMemoText.value === (memo?.text ?? '')) dayMemoDrafts.delete(day);
+  else dayMemoDrafts.set(day,{version:draft?.version ?? memo?.version ?? '',text:dayMemoText.value});
+  renderDayMemo();
+ };
+ dayMemoForm.onsubmit = async event => {
+  event.preventDefault();
+  const date = day;
+  const draft = dayMemoDrafts.get(date);
+  if (!draft || busy) return;
+  const saved = await runAction(async () => {
+   try {
+    return await updateVisit(dayMemoId(date), null, old => {
+     if ((old?.version ?? '') !== draft.version || (old && !isDayMemo(old))) {
+      throw new Error('別の画面でメモが更新されました。入力内容を控えてから、アプリを開き直してください。');
+     }
+     return {kind:'dayMemo',date,text:draft.text};
+    });
+   } catch (error) {
+    draft.error = error?.message || 'メモを保存できませんでした。';
+    return false;
+   }
+  });
+  if (saved) {
+   dayMemoDrafts.delete(date);
+   renderDayMemo();
+  }
+ };
 
  function visitList(entries, now, includeDate = false) {
   const list = node('ul', '');
@@ -551,7 +609,9 @@ const visitApp = (() => {
   }
   const latest = await storage.unpack(state.visits, key, 'visit');
   if (currentSession !== session || lock?.id !== appLock?.id || changesAtStart !== visitChanges) return;
-  visits = latest;
+  visits = latest.filter(record => !isDayMemo(record));
+  dayMemos.clear();
+  for (const record of latest) if (isDayMemo(record)) dayMemos.set(record.date,record);
   if (currentScreen === 'visits') renderHub();
  }
 
@@ -589,8 +649,11 @@ const visitApp = (() => {
    }, {revision: state.revision, lock: state.lock});
    if (currentSession !== session || lock?.id !== appLock?.id) return false;
    visitChanges++;
-   visits = visits.filter(item => item.id !== id);
-   if (visit) visits.push(visit);
+   if (isDayMemo(visit)) dayMemos.set(visit.date,visit);
+   else {
+    visits = visits.filter(item => item.id !== id);
+    if (visit) visits.push(visit);
+   }
    return true;
   };
   return enqueueWrite(operation);
@@ -600,6 +663,7 @@ const visitApp = (() => {
   updateNavigation();
   planForm.querySelector('[type="submit"]').disabled = busy;
   $('addVisit').disabled = busy;
+  dayMemoButton.disabled = busy;
   $('addUnplanned').disabled = busy;
   $('showRadar').disabled = busy;
   $('useDestinationPosition').disabled = busy;
@@ -869,7 +933,7 @@ const visitApp = (() => {
     return false;
    }
    const existing = await storage.unpack(state.visits,key,'visit');
-   const keys = new Set(existing.filter(visit => !visit.cancelled).map(visitKey));
+   const keys = new Set(existing.filter(visit => !isDayMemo(visit) && !visit.cancelled).map(visitKey));
    const packed = [];
    for (const item of selected) {
     const candidate = {...newVisit(),...item,date,intentOwner:''};
@@ -1073,7 +1137,7 @@ const visitApp = (() => {
     return false;
    }
    const existing = await storage.unpack(state.visits, key, 'visit');
-   const sameContent = new Set(existing.map(visitCsv.fingerprint));
+   const sameContent = new Set(existing.filter(record => !isDayMemo(record)).map(visitCsv.fingerprint));
    const additions = [];
    let skipped = 0;
    for (const record of incoming) {
@@ -1192,6 +1256,11 @@ const visitApp = (() => {
   session++;
   stopTimer();
   visits = [];
+  dayMemos.clear();
+  dayMemoDrafts.clear();
+  dayMemoForm.hidden = true;
+  dayMemoButton.setAttribute('aria-expanded','false');
+  dayMemoText.value = dayMemoStatus.textContent = $('visitDayMemoDate').textContent = '';
   day = lastToday = activeId = planId = planVersion = afterVersion = '';
   planCardId = autoPointText = addressStatus.textContent = '';
   stopAddressLookup();
@@ -1236,6 +1305,12 @@ const visitApp = (() => {
    return {latitude:location.latitude,longitude:location.longitude,accuracy:location.accuracy,timestamp:location.timestamp};
   }
   return records.map(record => {
+   if (isDayMemo(record)) {
+    const {id,version,date,text} = record;
+    if (typeof date !== 'string' || !dateFormat.test(date) || !visitCsv.date(date) || id !== dayMemoId(date) ||
+        typeof version !== 'string' || !version || typeof text !== 'string') throw new Error();
+    return {id,version,kind:'dayMemo',date,text};
+   }
    const visitOrder = visitCsv.order(record?.visitOrder);
    if (!record || typeof record.id !== 'string' || !record.id || typeof record.version !== 'string' || !record.version ||
        ![...planKeys, ...legacyAfterKeys].every(key => typeof record[key] === 'string') ||
@@ -1275,5 +1350,5 @@ const visitApp = (() => {
   });
  }
 
- return {render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isBusy:()=>busy};
+ return {render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isDayMemo, isBusy:()=>busy};
 })();

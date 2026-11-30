@@ -55,6 +55,11 @@ textarea {resize:vertical}
 #ocrFill {margin-top:6px}
 .visit-actions {display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .visit-actions button {min-height:44px}
+.visit-heading {gap:8px;flex-wrap:wrap;margin:12px 0}
+.visit-heading h2 {margin:0}
+.visit-heading-actions {display:flex;gap:6px;margin-left:auto}
+.visit-heading-actions button {min-height:44px;padding-inline:clamp(6px,2.5vw,14px)}
+#visitDayMemoStatus {min-height:1.4em;margin:6px 0 0}
 .visit-date {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin:12px 0}
 .visit-date label {min-width:0;margin:0}
 .visit-hero {background:#eaf0e8}
@@ -177,7 +182,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.1.9</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.0</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -292,7 +297,19 @@ textarea {resize:vertical}
  </form>
 </section>
 <section id="visits" hidden>
- <div class="bar"><h2>訪問記録</h2><button type="button" id="addVisit">＋ 予定を登録</button></div>
+ <div class="bar visit-heading">
+  <h2>訪問記録</h2>
+  <div class="visit-heading-actions">
+   <button type="button" id="openVisitDayMemo" aria-controls="visitDayMemoForm" aria-expanded="false">当日のメモ</button>
+   <button type="button" id="addVisit">＋ 予定を登録</button>
+  </div>
+ </div>
+ <form id="visitDayMemoForm" class="panel" hidden>
+  <label for="visitDayMemoText">当日のメモ <span id="visitDayMemoDate"></span></label>
+  <textarea id="visitDayMemoText" rows="5" placeholder="訪問先をまたぐ気づきや、その日の備忘録"></textarea>
+  <button type="submit" class="primary" id="saveVisitDayMemo">メモを保存</button>
+  <p class="hint" id="visitDayMemoStatus" role="status"></p>
+ </form>
  <div id="visitHero" class="panel visit-hero" hidden></div>
  <div class="visit-date">
   <label>表示する日<input type="date" id="visitDay"></label>
@@ -878,7 +895,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=21.9"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=21.9"></script>
-<script src="./screens.js?v=21.5"></script>
-<script src="./visit-sync.js?v=21.8"></script>
+<script src="./visits.js?v=22"></script>
+<script src="./screens.js?v=22"></script>
+<script src="./visit-sync.js?v=22"></script>
 </body></html>

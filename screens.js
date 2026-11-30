@@ -240,7 +240,11 @@ $('restoreForm').onsubmit = event => {
   const cards = validatedCards(parsed);
   const visits = visitApp.validateBackup(parsed.visits);
   if (!$('locked').hidden || lock?.id !== appLock?.id) return;
-  if (!confirm('名刺 ' + cards.length + '枚と訪問記録 ' + visits.length + '件を復元しますか？ 同じIDの記録は更新されます。')) return;
+  const memoCount = visits.filter(visitApp.isDayMemo).length;
+  const visitCount = visits.length - memoCount;
+  const memoLabel = memoCount ? '、当日のメモ ' + memoCount + '件' : '';
+  if (!confirm('名刺 ' + cards.length + '枚と訪問記録 ' + visitCount + '件' + memoLabel +
+   'を復元しますか？ 同じIDの記録は更新されます。')) return;
   const entries = [];
   const visitEntries = [];
   for (const card of cards) entries.push(await storage.pack(card, key));

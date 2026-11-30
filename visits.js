@@ -21,6 +21,7 @@ const visitApp = (() => {
  const addressStatus = $('visitCardPlanPosition');
  const planKeys = ['date', 'time', 'company', 'person', 'place', 'purpose'];
  const visitContextKeys = ['visitor','visitorRole','intentOwner'];
+ const planFieldKeys = [...planKeys,'visitOrder',...visitContextKeys];
  const afterKeys = ['note','result'];
  const legacyAfterKeys = ['note', 'followUpDate', 'followUpTask'];
  const followUpContainer = $('visitFollowUps');
@@ -57,7 +58,7 @@ const visitApp = (() => {
  const lookup = id => visits.find(visit => visit.id === id);
  const visitStage = visitCsv.stage;
  const fold = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
- const showSchedule = visit => visit.date + ' ' + visit.time;
+ const showSchedule = visit => visit.date + ' ' + visitCsv.scheduleLabel(visit);
  const reportText = $('visitReportText');
  const customers = visitWorkflow.customerImport(scheduleCustomers);
  const radar = visitRadar.create({
@@ -77,7 +78,7 @@ const visitApp = (() => {
   if (!day || day === lastToday) day = dateNow;
   lastToday = dateNow;
   $('visitDay').value = day;
-  const daily = visits.filter(visit => visit.date === day).sort((a, b) => a.time.localeCompare(b.time) || a.company.localeCompare(b.company, 'ja'));
+  const daily = visits.filter(visit => visit.date === day).sort(visitCsv.compareSchedule);
   const openVisits = visits.filter(visit => visit.date !== day && visitStage(visit) === '訪問中');
   const now = Date.now();
   const featured = day === today() ? focusVisit(daily, now) : null;
@@ -86,7 +87,7 @@ const visitApp = (() => {
   hero.hidden = !featured;
   if (featured) {
    const status = featured.startedAt ? '訪問中' : scheduledAt(featured) <= now ? '訪問予定時刻になりました' : '次の訪問';
-   hero.append(node('p', status + ' · ' + featured.time), node('h3', radar.companyName(featured)));
+   hero.append(node('p', status + ' · ' + visitCsv.scheduleLabel(featured)), node('h3', radar.companyName(featured)));
    const address = visitPlaceLink(featured.place);
    if (address || featured.person) {
     const contact = node('p','');
@@ -151,7 +152,7 @@ const visitApp = (() => {
 
    const nextDeadline = visitCsv.followUps(visit).map(item => item.date).filter(Boolean).sort()[0];
    const label = overdue ? '予定時刻を過ぎています' : state;
-   button.append(node('strong', (includeDate ? showSchedule(visit) : visit.time) + '　' + radar.companyName(visit)),
+   button.append(node('strong', (includeDate ? showSchedule(visit) : visitCsv.scheduleLabel(visit)) + '　' + radar.companyName(visit)),
     node('small', label + (state === '訪問済み' && nextDeadline ? ' · 対応期限 ' + nextDeadline : '')));
    if (visit.purpose) button.append(node('small', visit.purpose));
    button.onclick = () => openRecord(visit.id);
@@ -443,7 +444,7 @@ const visitApp = (() => {
   addressStatus.textContent = autoPointText = '';
   $('visitAlreadyDone').checked = false;
   drawPlanControls(visit);
-  fillFields(planForm, [...planKeys,...visitContextKeys], visit || cardPlan?.fields || {
+  fillFields(planForm, planFieldKeys, visit || cardPlan?.fields || {
    date:unplanned ? today() : day,
    time:unplanned ? visitCsv.asLocalInput(new Date()).slice(11,16) : '',
   });
@@ -531,6 +532,7 @@ const visitApp = (() => {
   $('saveVisitPlan').textContent = hasActuals ? '変更を保存' : planUnplanned ? '訪問を登録' : '予定を保存';
   $('visitAlreadyDoneLabel').hidden = Boolean(visit) || !planUnplanned;
   $('visitPlanTime').hidden = alreadyDone;
+  $('visitPlanScheduleHint').hidden = alreadyDone;
   planForm.elements.namedItem('time').disabled = alreadyDone;
   $('visitActualFields').hidden = !hasActuals && !alreadyDone;
   $('visitEndField').hidden = state !== '訪問済み' && !alreadyDone;
@@ -768,11 +770,20 @@ const visitApp = (() => {
 
  planForm.onsubmit = async event => {
   event.preventDefault();
-  const values = readFields(planForm, [...planKeys,...visitContextKeys]);
+  const values = readFields(planForm, planFieldKeys);
   const existing = lookup(planId);
   const alreadyDone = !existing && planUnplanned && $('visitAlreadyDone').checked;
-  if (!visitCsv.date(values.date) || (!alreadyDone && !timeFormat.test(values.time)) || !values.company) {
-   message('訪問日、時刻、会社名を入力してください。');
+  if (!visitCsv.date(values.date) || !values.company) {
+   message('訪問日と会社名を入力してください。');
+   return;
+  }
+  const visitOrder = visitCsv.order(values.visitOrder);
+  if ((values.visitOrder && !visitOrder) || (!alreadyDone && values.time && !timeFormat.test(values.time))) {
+   message('訪問時刻と、訪問順（1以上の整数）を確認してください。');
+   return;
+  }
+  if (!alreadyDone && !values.time && !visitOrder) {
+   message('訪問時刻か訪問順を入力してください。');
    return;
   }
   const coordinates = destinationInput.value.trim();
@@ -820,7 +831,10 @@ const visitApp = (() => {
    return updateVisit(id, planVersion, old => {
     const base = old || {...newVisit(),unplanned:planUnplanned};
     if (!old && cardId) base.cardIds = [cardId];
-    return {...base, ...values};
+    const next = {...base, ...values};
+    if (visitOrder) next.visitOrder = visitOrder;
+    else delete next.visitOrder;
+    return next;
    });
   });
   if (saved) {
@@ -843,7 +857,7 @@ const visitApp = (() => {
 
  function scheduleCustomers(selected) {
   const date = day || today();
-  const visitKey = visit => JSON.stringify([visit.date,visit.time,...[visit.company,visit.person,visit.place].map(fold)]);
+  const visitKey = visit => JSON.stringify([visit.date,visit.time,visit.visitOrder ?? '',...[visit.company,visit.person,visit.place].map(fold)]);
   return runAction(() => enqueueWrite(async () => {
    const currentSession = session;
    const lock = appLock;
@@ -1036,7 +1050,7 @@ const visitApp = (() => {
    if (!await flushAfterSaves()) return false;
    await refresh();
    if (currentScreen !== 'visits') return false;
-   const daily = visits.filter(visit => visit.date === currentDay).sort((a,b) => a.time.localeCompare(b.time));
+   const daily = visits.filter(visit => visit.date === currentDay).sort(visitCsv.compareSchedule);
    downloadCsv(visitCsv.encode(daily), '訪問記録_' + currentDay + '.csv');
    return true;
   })) message(currentDay + ' の訪問CSVを出力しました。');
@@ -1133,7 +1147,7 @@ const visitApp = (() => {
  function snapshot(state) {
   if (state.screen === 'visitPlan') {
    state.visitPlan = {id:planId, version:planVersion, unplanned:planUnplanned, cardId:planCardId, contactOpen:planContact.open,
-    alreadyDone:$('visitAlreadyDone').checked,fields: readFields(planForm, [...planKeys,...visitContextKeys,...actualKeys]),
+    alreadyDone:$('visitAlreadyDone').checked,fields: readFields(planForm, [...planFieldKeys,...actualKeys]),
     coordinates:destinationInput.value,destinationOpen:destinationSettings.open, autoPointText,
     addressStatus:addressLookup ? '' : addressStatus.textContent};
   } else if (state.screen === 'visitRecord') {
@@ -1152,7 +1166,7 @@ const visitApp = (() => {
    autoPointText = plan.autoPointText;
    addressStatus.textContent = plan.addressStatus;
    $('visitAlreadyDone').checked = plan.alreadyDone;
-   fillFields(planForm, [...planKeys,...visitContextKeys,...actualKeys], plan.fields);
+   fillFields(planForm, [...planFieldKeys,...actualKeys], plan.fields);
    destinationInput.value = plan.coordinates;
    destinationSettings.open = plan.destinationOpen;
    updateDestinationMapLink();
@@ -1222,9 +1236,11 @@ const visitApp = (() => {
    return {latitude:location.latitude,longitude:location.longitude,accuracy:location.accuracy,timestamp:location.timestamp};
   }
   return records.map(record => {
+   const visitOrder = visitCsv.order(record?.visitOrder);
    if (!record || typeof record.id !== 'string' || !record.id || typeof record.version !== 'string' || !record.version ||
        ![...planKeys, ...legacyAfterKeys].every(key => typeof record[key] === 'string') ||
-       !dateFormat.test(record.date) || !timeFormat.test(record.time) ||
+       !dateFormat.test(record.date) || (record.time && !timeFormat.test(record.time)) || (!record.time && !visitOrder) ||
+       (record.visitOrder !== undefined && (typeof record.visitOrder !== 'number' || !visitOrder)) ||
        (record.followUpDate && !dateFormat.test(record.followUpDate)) ||
        !dateTime(record.startedAt) || !dateTime(record.endedAt) || (record.endedAt && !record.startedAt) ||
        !Array.isArray(record.cardIds) || !record.cardIds.every(id => typeof id === 'string') ||
@@ -1253,7 +1269,7 @@ const visitApp = (() => {
     location:readLocation(record.location),parkedAt,parkingLocation,...(followUps && {followUps}),
     cardIds:[...new Set(record.cardIds)], unplanned:record.unplanned === true,
     visitor:record.visitor || '',intentOwner:record.intentOwner || '',result:record.result || '',
-    ...(record.visitorRole?.trim() ? {visitorRole:record.visitorRole.trim()} : {}),
+    ...(record.visitorRole?.trim() ? {visitorRole:record.visitorRole.trim()} : {}), ...(visitOrder ? {visitOrder} : {}),
     ...(record.inVisitNote ? {inVisitNote:record.inVisitNote} : {}), ...(checkedItems.length ? {checkedItems} : {}),
     ...(followUpDraft?.length ? {followUpDraft} : {}), ...(destination ? {destination} : {})};
   });

@@ -195,7 +195,7 @@ const visitRadar = (() => {
    const {visit,position} = registration;
    popup.className = position.top < 50 ? 'radar-popup radar-popup--bottom' : 'radar-popup';
    popupCompany.textContent = visit.company;
-   popupTime.textContent = '予定時刻　' + visit.time;
+   popupTime.textContent = '訪問予定　' + visitCsv.scheduleLabel(visit);
    popupPurpose.textContent = '訪問予定内容　' + (visit.purpose || '未入力');
   }
 
@@ -231,7 +231,7 @@ const visitRadar = (() => {
    plotted.clear();
    list.replaceChildren();
    const entries = todayVisits().filter(visit => visitCsv.stage(visit) !== '中止')
-    .sort((a,b) => a.time.localeCompare(b.time));
+    .sort(visitCsv.compareSchedule);
    const positions = entries.map(visit => ({visit, point:destination(visit)}));
    const farthest = positions.reduce((max,item) => {
     item.relative = relativePosition(point,item.point);
@@ -277,7 +277,7 @@ const visitRadar = (() => {
     const button = node('button','');
     const text = node('span','');
     const detail = !item.point ? ' · 訪問先の座標未登録' : relative && !inRange ? ' · レーダー範囲外' : '';
-    text.append(node('strong',visit.time + '　' + name),node('small',status + detail));
+    text.append(node('strong',visitCsv.scheduleLabel(visit) + '　' + name),node('small',status + detail));
     button.type = 'button';
     button.append(dot(done),text);
     button.onclick = () => openVisit(visit.id);

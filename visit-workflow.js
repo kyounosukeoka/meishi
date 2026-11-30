@@ -7,6 +7,7 @@ const visitWorkflow = (() => {
   ['place', '訪問場所', ['住所','所在地','郵便番号付き住所','訪問先住所']],
   ['purpose', '訪問目的・用件', ['訪問目的','目的','用件','訪問内容','予定内容']],
   ['time', '訪問時刻', ['時刻','訪問予定時刻','予定時刻','開始時刻','訪問時間']],
+  ['visitOrder', '訪問順', ['訪問順番','順番','訪問番号']],
  ];
  const normalize = text => String(text || '').normalize('NFKC').replace(/\s+/gu,'').toLowerCase();
  const pageSize = 20;
@@ -23,6 +24,7 @@ const visitWorkflow = (() => {
   return rows.map(row => {
    const customer = Object.fromEntries(fields.map(([key]) => [key,String(row[columns[key]] || '').trim()]));
    customer.time = visitCsv.time(customer.time.normalize('NFKC'));
+   customer.visitOrder = String(visitCsv.order(customer.visitOrder) ?? '');
    return customer;
   }).filter(customer => customer.company);
  }
@@ -36,10 +38,10 @@ const visitWorkflow = (() => {
  function report(day, visits) {
   const clock = visit => visitCsv.asLocalInput(visit.startedAt).slice(11,16) || visit.time;
   const completed = visits.filter(visit => visitCsv.stage(visit) === '訪問済み')
-   .sort((left,right) => clock(left).localeCompare(clock(right)));
+   .sort((left,right) => visitCsv.compareSchedule({...left,time:clock(left)},{...right,time:clock(right)}));
   let incomplete = 0;
   const entries = completed.map(visit => {
-   const time = visitCsv.asLocalInput(visit.startedAt).slice(11,16);
+   const time = visitCsv.scheduleLabel(visit, visitCsv.asLocalInput(visit.startedAt).slice(11,16));
    const required = [['訪問した人',visit.visitor],['訪問目的・用件',visit.purpose],['結果・得たこと',visit.result]];
    const missing = required.filter(([,value]) => !value?.trim()).map(([label]) => label);
    if (missing.length) incomplete++;
@@ -77,8 +79,8 @@ const visitWorkflow = (() => {
   let busy = false;
 
   function showPage(matches,pages) {
-   $('customerPage').textContent = matches + '件 · ' + (page+1) + '/' + pages + 'ページ · 時刻入力済み ' +
-    customers.filter(item => item.time).length + '件';
+   $('customerPage').textContent = matches + '件 · ' + (page+1) + '/' + pages + 'ページ · 時刻・順番の入力済み ' +
+    customers.filter(item => item.time || item.visitOrder).length + '件';
   }
 
   function draw() {
@@ -103,7 +105,16 @@ const visitWorkflow = (() => {
     time.value = item.time;
     time.setAttribute('aria-label',item.company + 'の訪問時刻');
     time.oninput = () => {item.time = time.value; showPage(matches.length,pages)};
-    cell.append(time);
+    const order = document.createElement('input');
+    order.type = 'number';
+    order.min = '1';
+    order.step = '1';
+    order.inputMode = 'numeric';
+    order.placeholder = '順番';
+    order.value = item.visitOrder;
+    order.setAttribute('aria-label',item.company + 'の訪問順');
+    order.oninput = () => {item.visitOrder = order.value; showPage(matches.length,pages)};
+    cell.append(time,order);
     row.append(detail,cell);
     list.append(row);
    }
@@ -140,7 +151,7 @@ const visitWorkflow = (() => {
       option.value = index;
       select.append(option);
      });
-     select.value = String(key === 'time' ? -1 : suggested[key]);
+     select.value = String(key === 'time' || key === 'visitOrder' ? -1 : suggested[key]);
      columns.set(key,select);
      field.append(select);
      mapping.append(field);
@@ -172,10 +183,14 @@ const visitWorkflow = (() => {
   $('customerNext').onclick = () => {page++; draw()};
   planForm.onsubmit = async event => {
    event.preventDefault();
-   const selected = customers.filter(item => item.time);
+   const selected = customers.filter(item => item.time || item.visitOrder);
    if (busy) return;
    if (!selected.length) {
-    status.textContent = '追加する訪問の時刻を入力してください。';
+    status.textContent = '追加する訪問の時刻または訪問順を入力してください。';
+    return;
+   }
+   if (selected.some(item => item.visitOrder && !visitCsv.order(item.visitOrder))) {
+    status.textContent = '訪問順は1以上の整数で入力してください。';
     return;
    }
    const request = generation;
@@ -183,7 +198,9 @@ const visitWorkflow = (() => {
    submit.disabled = busy = true;
    try {
     const visitor = $('customerVisitor').value.trim();
-    const counts = await schedule(selected.map(item => ({...item,visitor})));
+    const counts = await schedule(selected.map(({visitOrder,...item}) => ({
+     ...item,visitor,...(visitOrder ? {visitOrder:visitCsv.order(visitOrder)} : {}),
+    })));
     if (request !== generation || !counts) return;
     const completed = new Set(selected);
     customers = customers.filter(item => !completed.has(item));

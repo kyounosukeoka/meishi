@@ -14,7 +14,7 @@ const visitCsv = (() => {
   ['inVisitNote','訪問中のメモ'],
   ['checkedItems','訪問後のチェック項目'],
   ['destinationLatitude','訪問先の緯度'], ['destinationLongitude','訪問先の経度'],
-  ['visitorRole','訪問者の役職'],
+  ['visitorRole','訪問者の役職'], ['visitOrder','訪問順'],
  ];
  const exampleId = '記入例（取り込み対象外）';
  const pad = value => String(value).padStart(2,'0');
@@ -39,6 +39,26 @@ const visitCsv = (() => {
  function time(value) {
   const match = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/u.exec(value);
   return match && Number(match[1]) < 24 ? pad(match[1]) + ':' + match[2] : '';
+ }
+
+ function order(value) {
+  const text = String(value ?? '').normalize('NFKC').trim();
+  const number = Number(text);
+  return /^\d+$/u.test(text) && Number.isSafeInteger(number) && number > 0 ? number : null;
+ }
+
+ function compareSchedule(left, right) {
+  const timeOrder = Number(!left.time) - Number(!right.time) || left.time.localeCompare(right.time);
+  if (timeOrder) return timeOrder;
+  const leftOrder = left.visitOrder ?? Infinity;
+  const rightOrder = right.visitOrder ?? Infinity;
+  if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+  return left.company.localeCompare(right.company, 'ja');
+ }
+
+ function scheduleLabel(visit, time = visit.time) {
+  const number = visit.visitOrder ? visit.visitOrder + '番' : '';
+  return [time,number].filter(Boolean).join(' · ');
  }
 
  function timestamp(value, fallbackDate) {
@@ -116,7 +136,7 @@ const visitCsv = (() => {
  }
 
  function template(day) {
-  return encode([{id:exampleId,date:day,time:'09:30',company:'株式会社サンプル',
+  return encode([{id:exampleId,date:day,time:'09:30',visitOrder:1,company:'株式会社サンプル',
    person:'山田 太郎',place:'札幌市中央区・本社受付',purpose:'複合機の使用状況を確認'}]);
  }
 
@@ -168,13 +188,14 @@ const visitCsv = (() => {
   const trimKeys = ['id','date','time','company','person','place','purpose','stage','startedAt','endedAt',
    'followUpDate','latitude','longitude','accuracy','locationAt','cardIds',
    'parkedAt','parkingLatitude','parkingLongitude','parkingAccuracy','parkingLocationAt','extraFollowUps',
-   'unplanned','visitor','visitorRole','intentOwner','destinationLatitude','destinationLongitude'];
+   'unplanned','visitor','visitorRole','intentOwner','destinationLatitude','destinationLongitude','visitOrder'];
   for (const key of trimKeys) if (typeof row[key] === 'string') row[key] = row[key].trim();
   function fail(message) {throw new Error(rowNumber + '行目：' + message)}
   const visitDate = date(row.date);
   const visitTime = time(row.time);
-  if (!visitDate || !visitTime || !row.company) {
-   fail('訪問日・予定時刻・会社名を確認してください。');
+  const visitOrder = order(row.visitOrder);
+  if (!visitDate || !row.company || (row.time && !visitTime) || (row.visitOrder && !visitOrder) || (!visitTime && !visitOrder)) {
+   fail('訪問日・会社名と、予定時刻または訪問順（1以上の整数）を確認してください。');
   }
   if (!['','予定','予定外'].includes(row.unplanned)) fail('予定区分は「予定」か「予定外」を入力してください。');
   const startedAt = timestamp(row.startedAt, visitDate);
@@ -239,14 +260,14 @@ const visitCsv = (() => {
    followUpDate:reminders[0]?.date || '',followUpTask:reminders[0]?.task || '',
    cancelled:row.stage === '中止',completed:row.stage === '訪問済み' || Boolean(endedAt),location,cardIds,
    unplanned:row.unplanned === '予定外', visitor:row.visitor, intentOwner:row.intentOwner, result:row.result,
-   ...(row.visitorRole ? {visitorRole:row.visitorRole} : {}),
+   ...(row.visitorRole ? {visitorRole:row.visitorRole} : {}), ...(visitOrder ? {visitOrder} : {}),
    inVisitNote:row.inVisitNote,checkedItems,...(destination ? {destination} : {})};
  }
 
  function parse(text) {
   const [header, ...data] = splitRows(text.replace(/^\uFEFF/u,''));
   const labels = columns.map(([, label]) => label);
-  const expected = [18,24,28,29,30,32].includes(header?.length) ? labels.slice(0,header.length) : labels;
+  const expected = [18,24,28,29,30,32,33].includes(header?.length) ? labels.slice(0,header.length) : labels;
   if (!header || header.length !== expected.length || expected.some(label => !header.includes(label))) {
    throw new Error('訪問CSVの列名を確認してください。「取り込み用ひな形を出力」から取得できます。');
   }
@@ -279,5 +300,5 @@ const visitCsv = (() => {
 
  async function read(file) {return parse(await readText(file))}
 
- return {stage, date, time, timestamp, asLocalInput, followUps, checklist, coordinates, encode, template, parse, read, fingerprint, readText, splitRows};
+ return {stage, date, time, order, compareSchedule, scheduleLabel, timestamp, asLocalInput, followUps, checklist, coordinates, encode, template, parse, read, fingerprint, readText, splitRows};
 })();

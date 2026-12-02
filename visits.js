@@ -490,6 +490,11 @@ const visitApp = (() => {
   }});
  }
 
+ function nextUnplannedOrder(date) {
+  return visits.reduce((highest, visit) =>
+   visit.unplanned && visit.date === date ? Math.max(highest, Number(visit.visitOrder) || 0) : highest, 9) + 1;
+ }
+
  function openPlan(visit, unplanned = false, cardPlan = null) {
   if (busy) return;
   show('visitPlan');
@@ -504,6 +509,8 @@ const visitApp = (() => {
   drawPlanControls(visit);
   fillFields(planForm, planFieldKeys, visit || cardPlan?.fields || {
    date:unplanned ? today() : day,
+   company:unplanned ? '訪問先' : '',
+   visitOrder:unplanned ? nextUnplannedOrder(today()) : '',
    time:unplanned ? visitCsv.asLocalInput(new Date()).slice(11,16) : '',
   });
   fillFields(planForm, actualKeys, {

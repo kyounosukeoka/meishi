@@ -650,9 +650,9 @@ const visitApp = (() => {
    const visit = next && {...next, id, version: updateVersion ? crypto.randomUUID() : old.version};
    const packed = visit && await storage.pack({...visit,updatedAt:new Date().toISOString()}, key, 'visit');
    if (currentSession !== session || lock?.id !== appLock?.id) return false;
-   await storage.write(lock, (_, store) => {
+   await storage.write(lock, (_, store, prefs) => {
     if (packed) store.put(packed);
-    else store.delete(id);
+    else {store.delete(id); visitSync.markDeleted(prefs,false,id)}
    }, {revision: state.revision, lock: state.lock});
    if (currentSession !== session || lock?.id !== appLock?.id) return false;
    visitChanges++;

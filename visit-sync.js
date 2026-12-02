@@ -76,11 +76,33 @@ const visitSync = (() => {
   }
  }
 
- function showConflicts(conflicts, context, isCard, local, remote) {
-  if (context) pendingConflicts.set(isCard, {conflicts,context,local,remote});
+ function showConflicts(conflicts, context, isCard, local, remote, deletions = []) {
+  if (context) pendingConflicts.set(isCard, {conflicts,context,local,remote,deletions});
   else pendingConflicts.clear();
   const boxes = [];
   for (const [card, group] of pendingConflicts) {
+   if (group.deletions.length) {
+    const box = node('li',''), type = card ? '名刺' : '訪問先';
+    box.append(node('strong','別の端末で削除された' + type + 'です'));
+    const checks = [];
+    for (const record of group.deletions) {
+     const label = node('label',''), check = document.createElement('input');
+     check.type = 'checkbox';
+     label.append(check, [record.company,record.person,record.name,record.date,record.time].filter(Boolean).join(' ') || record.id);
+     box.append(label);
+     checks.push([check,record.id]);
+    }
+    const all = node('button','すべて選択'), apply = node('button','選択した' + type + 'を削除');
+    all.onclick = () => checks.forEach(([check]) => {check.checked = true});
+    apply.onclick = () => {
+     const selected = new Map(checks.filter(([check]) => check.checked).map(([,id]) =>
+      [id,group.local.get(id).signature + ':' + group.remote.get(id).revision]));
+     if (selected.size && confirm(selected.size + '件をこの端末から削除しますか？'))
+      run(() => sync(card,false,{context:group.context,selected}));
+    };
+    box.append(all,apply);
+    boxes.push(box);
+   }
    for (const record of group.conflicts) {
     const device = group.local.get(record.id), cloud = group.remote.get(record.id);
     const name = record => [record.company,record.person,record.name,record.date,record.time].filter(Boolean).join(' ');
@@ -104,14 +126,26 @@ const visitSync = (() => {
   if (!boxes.length && dialog.open) dialog.close();
  }
 
- function planMerge(local, remote, baseline, decision) {
+ function planMerge(local, remote, baseline, decision, marked = new Set()) {
   const pushes = [], pulls = [], conflicts = [];
-  const next = new Map(baseline);
+  const next = new Map(baseline), deletions = [], remove = [];
   for (const [id, current] of remote) {
    const device = local.get(id);
    const previous = baseline.get(id);
    const choice = decision?.id === id && decision.local === device?.signature &&
     decision.remote === current.signature ? decision.choice : '';
+   if (current.deleted) {
+    if (!device) next.delete(id);
+    else if (decision?.selected?.get(id) === device.signature + ':' + current.revision) {
+     remove.push(id); next.delete(id);
+    } else deletions.push(device.record);
+    continue;
+   }
+   if (!device && marked.has(id)) {
+    pushes.push({record:{...current.record,syncDeleted:true},revision:current.revision});
+    next.delete(id);
+    continue;
+   }
    if (!device) {
     if (!previous) pulls.push(current.record);
     next.set(id,current.signature);
@@ -132,7 +166,7 @@ const visitSync = (() => {
    pushes.push({record:device.record,revision:''});
    next.set(id,device.signature);
   }
-  return {pushes,pulls,conflicts,next};
+  return {pushes,pulls,conflicts,next,deletions,remove};
  }
 
  function cardFields(record) {
@@ -163,7 +197,8 @@ const visitSync = (() => {
    if (!data.length) return remote;
    for (const row of data) {
     if (row.id !== row.record?.id) throw new Error('クラウド側の記録IDが一致しません。');
-    remote.set(row.id,{...await signed(row.record,isCard),revision:row.revision});
+    remote.set(row.id,row.record.syncDeleted === true ? {deleted:true,revision:row.revision} :
+     {...await signed(row.record,isCard),revision:row.revision});
    }
    cursor = data.at(-1).id;
    if (data.length < pageSize) return remote;
@@ -213,11 +248,14 @@ const visitSync = (() => {
   const eligible = isCard ? records.filter(record => remote.has(record.id) || baseline.has(record.id) ||
    editorKeys.some(key => key !== 'date' && record[key]?.trim())) : records;
   const local = new Map(await Promise.all(eligible.map(async record => [record.id,await signed(record,isCard)])));
-  const changes = planMerge(local,remote,baseline,decision?.context === context ? decision : undefined);
+  const marker = id => JSON.stringify([syncId,isCard,id]);
+  const keys = new Set(state.deletions);
+  const marked = new Set([...remote.keys()].filter(id => keys.has(marker(id))));
+  const changes = planMerge(local,remote,baseline,decision?.context === context ? decision : undefined,marked);
   const latest = await storage.read(false);
   if (latest.revision !== state.revision) throw new Error('別の画面で端末の記録が更新されました。もう一度同期してください。');
   await saveRemote(api,user.id,tableName,changes.pushes);
-  if (changes.pulls.length) {
+  if (changes.pulls.length || changes.remove.length || marked.size) {
    const found = new Map(records.map(record => [record.id,record]));
    const packed = await Promise.all(changes.pulls.map(record => {
     const previous = found.get(record.id);
@@ -225,12 +263,14 @@ const visitSync = (() => {
      {...record,version:record.version === previous?.version ? crypto.randomUUID() : record.version};
     return storage.pack(next,key,kind);
    }));
-   await storage.write(lock,(cards,visits) => {
+   await storage.write(lock,(cards,visits,prefs) => {
     const store = isCard ? cards : visits;
+    for (const id of marked) prefs.delete(marker(id));
+    for (const id of changes.remove) store.delete(id);
     for (const value of packed) store.put(value);
    }, {revision:state.revision,lock});
    if (isCard) {
-    const updatedIds = new Set(changes.pulls.map(record => record.id));
+    const updatedIds = new Set([...changes.remove,...changes.pulls.map(record => record.id)]);
     for (let index = pageHistory.length-1; index >= 0; index--) {
      if (updatedIds.has(pageHistory[index].draft?.id)) pageHistory.splice(index,1);
     }
@@ -238,8 +278,8 @@ const visitSync = (() => {
    } else await visitApp.refresh();
   }
   localStorage.setItem(historyKey,JSON.stringify({id:syncId,records:[...changes.next]}));
-  showConflicts(changes.conflicts,context,isCard,local,remote);
-  if (changes.conflicts.length && !automatic && !dialog.open) dialog.showModal();
+  showConflicts(changes.conflicts,context,isCard,local,remote,changes.deletions);
+  if ((changes.conflicts.length || changes.deletions.length) && !automatic && !dialog.open) dialog.showModal();
   status.textContent = label + '：送信 ' + changes.pushes.length + '件 · 受信 ' + changes.pulls.length +
    '件 · 競合を保留 ' + changes.conflicts.length + '件';
  }
@@ -294,5 +334,8 @@ const visitSync = (() => {
   }
  }
 
- return {planMerge,clear() {showConflicts([]); status.textContent = ''}};
+ return {planMerge,markDeleted(prefs,card,id) {
+  const history = readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history');
+  if (history?.id) prefs.put(true, JSON.stringify([history.id,card,id]));
+ },clear() {showConflicts([]); status.textContent = ''}};
 })();

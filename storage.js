@@ -38,8 +38,10 @@ const storage = (() => {
    const transaction = db.transaction(includeCards ? ['cards', 'visits', 'preferences'] : ['visits', 'preferences']);
    const cards = includeCards ? transaction.objectStore('cards').getAll() : null;
    const visits = transaction.objectStore('visits').getAll();
+   const deletions = transaction.objectStore('preferences').getAllKeys();
    const prefs = transaction.objectStore('preferences').get('current');
    transaction.oncomplete = () => resolve({
+    deletions: deletions.result,
     entries: cards?.result ?? [],
     visits: visits.result,
     lock: prefs.result?.lock || null,
@@ -68,7 +70,7 @@ const storage = (() => {
      transaction.abort();
      return;
     }
-    action(cards, visits);
+    action(cards, visits, prefs);
     prefs.put({
      lock: replacement ? replacement.lock : current.lock,
      revision: current.revision + 1,

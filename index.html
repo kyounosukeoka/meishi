@@ -182,7 +182,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.2</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.3</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -215,7 +215,7 @@ textarea {resize:vertical}
    <button id="visitSyncLogout" type="button">ログアウト</button>
   </div>
   <p id="visitSyncStatus" class="hint" role="status"></p>
-  <button type="button" id="visitSyncReview" hidden>同期の競合を確認</button>
+  <button type="button" id="visitSyncReview" hidden>同期の競合・削除を確認</button>
  </details>
  <section id="androidSetup" class="panel" hidden>
   <h3>ホーム画面から開く</h3>
@@ -540,7 +540,7 @@ textarea {resize:vertical}
  <span class="hint">姓・名を入力すると、その内容で保存します。</span>
 </label><label>ひとことメモ<textarea name="memo" placeholder="その人の特徴・次に話したいこと"></textarea></label><label>受け取った日<input name="date" type="date" required></label><details id="more"><summary>会社・連絡先を入力</summary><label>社名<input name="company"></label><label>部署・役職<input name="role"></label><label>電話番号（代表）<input name="tel" type="tel"></label><label>直通・携帯<input name="mobile" type="tel"></label><label>住所<input name="address"></label><label>メール<input name="email" type="email"></label></details><p id="actions"></p><button id="save" class="primary" type="submit">保存</button> <button type="button" id="cancel">戻る</button> <button type="button" id="shareCard">この名刺を出力</button> <button type="button" id="exportContact" hidden>アドレスファイルで出力</button> <button type="button" id="remove">削除</button></fieldset></form>
 <p id="notice" role="status"></p><button id="shootNext" hidden>続けて撮る</button></main><nav aria-label="メインメニュー"><button id="all" disabled>名刺一覧</button><button id="shoot" class="primary" disabled>＋ 撮る</button><button id="cal" disabled>カレンダー</button><button id="visitsTab" disabled>訪問</button><button id="settingsTab" disabled>設定</button></nav><input id="camera" type="file" accept="image/*" capture="environment" hidden><input id="gallery" type="file" accept="image/*" hidden>
-<script src="./storage.js?v=13"></script>
+<script src="./storage.js?v=22.3"></script>
 <script src="./exports.js?v=14"></script>
 <script>
 'use strict';
@@ -847,7 +847,7 @@ form.onsubmit=e=>{
 $('remove').onclick=()=>{
  if(confirm('この名刺を削除しますか？')){
   const id = draft.id;
-  commit(() => store => store.delete(id), '削除しました。');
+  commit(() => (store, _, prefs) => {store.delete(id); visitSync.markDeleted(prefs,true,id)}, '削除しました。');
  }
 };
 if (isAndroid) {
@@ -888,13 +888,13 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=21.9"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=22.2"></script>
+<script src="./visits.js?v=22.3"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
- <h2 id="visitSyncDialogTitle">同期の競合</h2>
+ <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>
  <p>更新日時（日本時間）を確認して、記録ごとに残す内容を選んでください。</p>
  <ul id="visitSyncConflicts"></ul>
  <button type="button" id="visitSyncLater">閉じる</button>
 </dialog>
-<script src="./visit-sync.js?v=22.2"></script>
+<script src="./visit-sync.js?v=22.3"></script>
 </body></html>

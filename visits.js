@@ -648,7 +648,7 @@ const visitApp = (() => {
    const next = transform(old);
    if (next === undefined) return false;
    const visit = next && {...next, id, version: updateVersion ? crypto.randomUUID() : old.version};
-   const packed = visit && await storage.pack(visit, key, 'visit');
+   const packed = visit && await storage.pack({...visit,updatedAt:new Date().toISOString()}, key, 'visit');
    if (currentSession !== session || lock?.id !== appLock?.id) return false;
    await storage.write(lock, (_, store) => {
     if (packed) store.put(packed);
@@ -948,7 +948,7 @@ const visitApp = (() => {
     if (keys.has(signature)) continue;
     keys.add(signature);
     const record = {...candidate,id:crypto.randomUUID(),version:crypto.randomUUID()};
-    packed.push(await storage.pack(record,key,'visit'));
+    packed.push(await storage.pack({...record,updatedAt:new Date().toISOString()},key,'visit'));
    }
    if (currentSession !== session || lock?.id !== appLock?.id) return false;
    if (packed.length) {
@@ -1165,7 +1165,7 @@ const visitApp = (() => {
    }
    if (!confirm(counts + '。既存の訪問記録を残したまま追加しますか？')) return false;
    const packed = [];
-   for (const visit of additions) packed.push(await storage.pack(visit, key, 'visit'));
+   for (const visit of additions) packed.push(await storage.pack({...visit,updatedAt:new Date().toISOString()}, key, 'visit'));
    if (sessionAtStart !== session || lock?.id !== appLock?.id) return false;
    await storage.write(lock, (_, store) => {for (const item of packed) store.add(item)}, {revision:state.revision,lock});
    if (sessionAtStart !== session || lock?.id !== appLock?.id) return false;

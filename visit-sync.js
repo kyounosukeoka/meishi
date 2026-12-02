@@ -7,7 +7,7 @@ const visitSync = (() => {
  const panel = $('visitSync');
  const status = $('visitSyncStatus');
  const conflictList = $('visitSyncConflicts');
- const resolution = $('visitSyncConflict');
+ const dialog = $('visitSyncDialog');
  const login = $('visitSyncLogin');
  const logout = $('visitSyncLogout');
  const synchronize = $('visitSyncNow');
@@ -15,7 +15,12 @@ const visitSync = (() => {
  let connection;
  let sdk;
  let busy = false;
- let conflictContext;
+ const pendingConflicts = new Map();
+ const timestamp = new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'medium'});
+ function updated(record) {
+  const time = Date.parse(record.updatedAt);
+  return Number.isFinite(time) ? timestamp.format(time) : '更新日時の記録なし';
+ }
 
  function readSaved(key) {
   try {return JSON.parse(localStorage.getItem(key) || 'null')} catch {return null}
@@ -71,20 +76,42 @@ const visitSync = (() => {
   }
  }
 
- function showConflicts(conflicts, context) {
-  conflictContext = conflicts.length ? context : undefined;
-  conflictList.replaceChildren(...conflicts.map(record => node('li', visitApp.isDayMemo(record) ?
-   record.date + ' 当日のメモ' : [record.date,record.time,record.company,record.person].filter(Boolean).join(' '))));
-  conflictList.hidden = $('visitSyncResolution').hidden = !conflicts.length;
-  resolution.value = '';
+ function showConflicts(conflicts, context, isCard, local, remote) {
+  if (context) pendingConflicts.set(isCard, {conflicts,context,local,remote});
+  else pendingConflicts.clear();
+  const boxes = [];
+  for (const [card, group] of pendingConflicts) {
+   for (const record of group.conflicts) {
+    const device = group.local.get(record.id), cloud = group.remote.get(record.id);
+    const name = record => [record.company,record.person,record.name,record.date,record.time].filter(Boolean).join(' ');
+    const box = node('li', '');
+    box.append(node('strong', (card ? '名刺：' : '訪問記録：') +
+     (visitApp.isDayMemo(record) ? record.date + ' 当日のメモ' : name(record) || record.id)));
+    for (const [choice, side, item] of [['local','この端末',device],['cloud','クラウド',cloud]]) {
+     const button = node('button', side + 'を採用');
+     button.type = 'button';
+     button.onclick = () => run(() => sync(card,false,{context:group.context,id:record.id,
+      local:device.signature,remote:cloud.signature,choice}));
+     const row = node('p', side + '：' + updated(item.record) + '　' + name(item.record) + ' ');
+     row.append(button);
+     box.append(row);
+    }
+    boxes.push(box);
+   }
+  }
+  conflictList.replaceChildren(...boxes);
+  $('visitSyncReview').hidden = !boxes.length;
+  if (!boxes.length && dialog.open) dialog.close();
  }
 
- function planMerge(local, remote, baseline, choice = '') {
+ function planMerge(local, remote, baseline, decision) {
   const pushes = [], pulls = [], conflicts = [];
   const next = new Map(baseline);
   for (const [id, current] of remote) {
    const device = local.get(id);
    const previous = baseline.get(id);
+   const choice = decision?.id === id && decision.local === device?.signature &&
+    decision.remote === current.signature ? decision.choice : '';
    if (!device) {
     if (!previous) pulls.push(current.record);
     next.set(id,current.signature);
@@ -118,7 +145,7 @@ const visitSync = (() => {
   const {version,...content} = canonical;
   const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(content)));
   const signature = Array.from(new Uint8Array(bytes),value => value.toString(16).padStart(2,'0')).join('');
-  return {record:canonical,signature};
+  return {record:{...canonical,...(Number.isFinite(Date.parse(record.updatedAt)) ? {updatedAt:record.updatedAt} : {})},signature};
  }
 
  async function readRemote(api, owner, tableName, isCard) {
@@ -158,7 +185,7 @@ const visitSync = (() => {
   }
  }
 
- async function sync(isCard = false) {
+ async function sync(isCard = false, automatic = false, decision) {
   if (!isCard && !await visitApp.flushAfterSaves()) throw new Error('未保存の訪問記録があります。');
   const label = isCard ? '名刺の文字情報' : '訪問記録・当日のメモ';
   const kind = isCard ? 'card' : 'visit';
@@ -171,6 +198,7 @@ const visitSync = (() => {
   const syncId = url + ':' + user.id;
   const context = kind + ':' + syncId;
   const history = readSaved(historyKey);
+  if (history?.id !== syncId && automatic) return;
   if (history?.id !== syncId && !confirm((user.email || 'ログイン中のユーザー') +
        'のSupabaseへ、この端末の' + label + 'を同期しますか？')) return;
   const lock = appLock, key = appKey;
@@ -185,12 +213,7 @@ const visitSync = (() => {
   const eligible = isCard ? records.filter(record => remote.has(record.id) || baseline.has(record.id) ||
    editorKeys.some(key => key !== 'date' && record[key]?.trim())) : records;
   const local = new Map(await Promise.all(eligible.map(async record => [record.id,await signed(record,isCard)])));
-  const choice = conflictContext === context ? resolution.value : '';
-  const pending = planMerge(local,remote,baseline);
-  if (choice && pending.conflicts.length && !confirm('競合 ' + pending.conflicts.length + '件に、選んだ側の内容を反映しますか？')) {
-   return;
-  }
-  const changes = choice ? planMerge(local,remote,baseline,choice) : pending;
+  const changes = planMerge(local,remote,baseline,decision?.context === context ? decision : undefined);
   const latest = await storage.read(false);
   if (latest.revision !== state.revision) throw new Error('別の画面で端末の記録が更新されました。もう一度同期してください。');
   await saveRemote(api,user.id,tableName,changes.pushes);
@@ -215,7 +238,8 @@ const visitSync = (() => {
    } else await visitApp.refresh();
   }
   localStorage.setItem(historyKey,JSON.stringify({id:syncId,records:[...changes.next]}));
-  showConflicts(changes.conflicts,context);
+  showConflicts(changes.conflicts,context,isCard,local,remote);
+  if (changes.conflicts.length && !automatic && !dialog.open) dialog.showModal();
   status.textContent = label + '：送信 ' + changes.pushes.length + '件 · 受信 ' + changes.pulls.length +
    '件 · 競合を保留 ' + changes.conflicts.length + '件';
  }
@@ -234,6 +258,30 @@ const visitSync = (() => {
    showConflicts([]);
    status.textContent = 'ログアウトしました。';
   });
+  $('visitSyncReview').onclick = () => dialog.showModal();
+  $('visitSyncLater').onclick = () => dialog.close();
+  let announced = false;
+  const autoSync = async () => {
+   if (navigationBlocked() || busy || document.hidden || navigator.onLine === false || dialog.open ||
+       ['editor','visitPlan','visitRecord'].includes(currentScreen)) return;
+   const kinds = [false,true].filter(card => readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history')?.id);
+   if (!kinds.length) return;
+   await run(async () => {
+    const {api} = await client();
+    if (!(await api.auth.getSession()).data?.session) return;
+    for (const card of kinds) {
+     try { await sync(card,true); }
+     catch (error) { status.textContent = '自動同期：' + error.message; }
+    }
+    const hasConflicts = !$('visitSyncReview').hidden;
+    if (hasConflicts && !announced && !dialog.open) dialog.showModal();
+    announced = hasConflicts;
+   });
+  };
+  window.addEventListener('online',autoSync);
+  document.addEventListener('visibilitychange',autoSync);
+  setTimeout(autoSync,1500);
+  setInterval(autoSync,30000);
   synchronize.onclick = () => run(sync);
   synchronizeCards.onclick = () => run(() => sync(true));
   if (new URLSearchParams(location.search).has('code')) {

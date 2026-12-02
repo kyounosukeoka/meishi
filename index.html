@@ -182,7 +182,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.1</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.2</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -214,15 +214,8 @@ textarea {resize:vertical}
    <button id="cardSyncNow" type="button" class="primary">名刺を同期</button>
    <button id="visitSyncLogout" type="button">ログアウト</button>
   </div>
-  <label id="visitSyncResolution" hidden>両方で変更した記録の扱い
-   <select id="visitSyncConflict">
-    <option value="">保留する</option>
-    <option value="local">この端末の内容を反映</option>
-    <option value="cloud">クラウドの内容を反映</option>
-   </select>
-  </label>
   <p id="visitSyncStatus" class="hint" role="status"></p>
-  <ul id="visitSyncConflicts" class="hint" hidden></ul>
+  <button type="button" id="visitSyncReview" hidden>同期の競合を確認</button>
  </details>
  <section id="androidSetup" class="panel" hidden>
   <h3>ホーム画面から開く</h3>
@@ -847,7 +840,7 @@ form.onsubmit=e=>{
   return;
  }
  commit(async () => {
-  const entry = await storage.pack(card, appKey);
+  const entry = await storage.pack({...card,updatedAt:new Date().toISOString()}, appKey);
   return store => store.put(entry);
  }, '保存しました。');
 };
@@ -895,7 +888,13 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=21.9"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=22.1"></script>
+<script src="./visits.js?v=22.2"></script>
 <script src="./screens.js?v=22"></script>
-<script src="./visit-sync.js?v=22"></script>
+<dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
+ <h2 id="visitSyncDialogTitle">同期の競合</h2>
+ <p>更新日時（日本時間）を確認して、記録ごとに残す内容を選んでください。</p>
+ <ul id="visitSyncConflicts"></ul>
+ <button type="button" id="visitSyncLater">閉じる</button>
+</dialog>
+<script src="./visit-sync.js?v=22.2"></script>
 </body></html>

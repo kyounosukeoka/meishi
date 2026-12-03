@@ -153,7 +153,11 @@ textarea {resize:vertical}
 .inline-check input {width:1.15rem;height:1.15rem}
 #visitReportText {min-height:11rem}
 #visitStatus {min-height:1.5em}
-.card-memo summary{list-style:none;cursor:pointer}.card-memo summary::-webkit-details-marker{display:none}.card-memo p{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><main><header class="app-header">
+.card-memo summary{list-style:none;cursor:pointer}.card-memo summary::-webkit-details-marker{display:none}.card-memo p{white-space:pre-wrap;overflow-wrap:anywhere}.card-list-item{min-width:0;margin:8px 0;border:1px solid #a2afa3;background:#fffdf8;border-radius:9px}
+.card-list-item>.row{margin:0;border:0;background:transparent}
+.card-list-item>.card-memo{margin:0;padding:0 14px 9px}
+.card-list-item>.card-memo summary{padding:6px 0}
+</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -182,7 +186,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.5</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.6</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -668,12 +672,15 @@ function draw(){
   details.className='row-details';
   button.append(photo,details);
   button.onclick=()=>edit(card);
-  $('list').append(button);
+  const item=node('div','');
+  item.className='card-list-item';
+  item.append(button);
+  $('list').append(item);
   if(card.memo){
    const memo=node('details','');
    memo.className='card-memo';
    memo.append(node('summary','▼メモ'),node('p',card.memo));
-   $('list').append(memo);
+   item.append(memo);
   }
  }
 }

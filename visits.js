@@ -125,7 +125,7 @@ const visitApp = (() => {
    $('routeStops').append(node('li',label));
    return label;
   });
-  status.textContent = entries.length ? '矢印は訪問地点間の移動方向を示します。' : 'この日の訪問先はありません。';
+  status.textContent = entries.length ? '数字は訪問を開始した順番です。' : 'この日の訪問先はありません。';
   if (!points.some(Boolean)) return;
   try {
    await loadRouteLibrary();
@@ -142,11 +142,6 @@ const visitApp = (() => {
     const prev = i < stops.length && coords[i-1];
     if (prev && !prev.equals(p)) {
      L.polyline([prev,p],{color:'#244b68',weight:4}).addTo(routeMap);
-     const from = routeMap.project(prev), to = routeMap.project(p);
-     const angle = Math.atan2(to.y-from.y,to.x-from.x)*180/Math.PI;
-     const arrow = node('span','➤'); arrow.style.transform = 'rotate('+angle+'deg)';
-     L.marker(routeMap.unproject(from.add(to).divideBy(2)),{interactive:false,keyboard:false,
-      icon:L.divIcon({className:'route-arrow',html:arrow,iconSize:[24,24]})}).addTo(routeMap);
     }
     L.marker(p,{title:labels[i],icon:L.divIcon({className:i < stops.length ? 'route-number' : 'route-number route-planned',html:i < stops.length ? String(i+1) : '未',iconSize:[26,26]})})
      .addTo(routeMap).bindPopup(node('span',labels[i]));

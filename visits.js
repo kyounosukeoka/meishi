@@ -81,12 +81,87 @@ const visitApp = (() => {
   return upcoming.findLast(visit => scheduledAt(visit) <= now) || upcoming[0];
  }
 
+ let routeMap, routeLibrary, routeGeneration = 0;
+ function clearRoute() {
+  routeGeneration++;
+  routeMap?.remove();
+  routeMap = null;
+  $('routeStops').replaceChildren();
+  $('routeStatus').textContent = '';
+ }
+ function loadRouteLibrary() {
+  if (!routeLibrary) {
+   const base = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
+   const style = document.createElement('link');
+   style.rel = 'stylesheet'; style.href = base + 'leaflet.css';
+   const script = document.createElement('script');
+   script.src = base + 'leaflet.js';
+   const loaded = element => new Promise((resolve,reject) => {
+    element.onload = resolve; element.onerror = reject; document.head.append(element);
+   });
+   routeLibrary = Promise.all([loaded(style),loaded(script)]).catch(error => {
+    style.remove(); script.remove(); routeLibrary = null; throw error;
+   });
+  }
+  return routeLibrary;
+ }
+ async function renderRoute() {
+  clearRoute();
+  if ($('visitRoute').hidden) return;
+  const generation = routeGeneration;
+  const stops = visits.filter(v => v.startedAt && visitStage(v) !== '中止' &&
+   visitCsv.asLocalInput(v.startedAt).slice(0,10) === day)
+   .sort((a,b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  const points = stops.map(v => v.location || v.destination);
+  const status = $('routeStatus');
+  $('routeMap').hidden = !points.some(Boolean);
+  const labels = stops.map((v,i) => {
+   const label = visitCsv.asLocalInput(v.startedAt).slice(11,16) + '　' + v.company +
+    (v.location ? '' : v.destination ? '（登録地点）' : '（位置未記録）');
+   $('routeStops').append(node('li',label));
+   return label;
+  });
+  status.textContent = stops.length ? '矢印は訪問地点間の移動方向を示します。' : 'この日に開始した訪問はありません。';
+  if (!points.some(Boolean)) return;
+  try {
+   await loadRouteLibrary();
+   if (generation !== routeGeneration) return;
+   const L = window.L;
+   routeMap = L.map('routeMap');
+   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+   }).addTo(routeMap).on('tileerror',() => {if(generation === routeGeneration) status.textContent='背景地図を読み込めませんでした。';});
+   const coords = points.map(p => p && L.latLng(p.latitude,p.longitude));
+   routeMap.fitBounds(L.latLngBounds(coords.filter(Boolean)),{padding:[24,24],maxZoom:16});
+   coords.forEach((p,i) => {
+    if (!p) return;
+    const prev = coords[i-1];
+    if (prev && !prev.equals(p)) {
+     L.polyline([prev,p],{color:'#244b68',weight:4}).addTo(routeMap);
+     const from = routeMap.project(prev), to = routeMap.project(p);
+     const angle = Math.atan2(to.y-from.y,to.x-from.x)*180/Math.PI;
+     const arrow = node('span','➤'); arrow.style.transform = 'rotate('+angle+'deg)';
+     L.marker(routeMap.unproject(from.add(to).divideBy(2)),{interactive:false,keyboard:false,
+      icon:L.divIcon({className:'route-arrow',html:arrow,iconSize:[24,24]})}).addTo(routeMap);
+    }
+    L.marker(p,{title:labels[i],icon:L.divIcon({className:'route-number',html:String(i+1),iconSize:[26,26]})})
+     .addTo(routeMap).bindPopup(node('span',labels[i]));
+   });
+  } catch {if (generation === routeGeneration) status.textContent='地図を読み込めませんでした。通信状態を確認してください。';}
+ }
+ $('showRoute').onclick = () => {
+  const panel = $('visitRoute');
+  panel.hidden = !panel.hidden;
+  $('showRoute').setAttribute('aria-expanded',String(!panel.hidden));
+  renderRoute();
+ };
  function renderHub() {
   const dateNow = today();
   if (!day || day === lastToday) day = dateNow;
   lastToday = dateNow;
   $('visitDay').value = day;
   renderDayMemo();
+  renderRoute();
   const daily = visits.filter(visit => visit.date === day).sort(visitCsv.compareSchedule);
   const openVisits = visits.filter(visit => visit.date !== day && visitStage(visit) === '訪問中');
   const now = Date.now();
@@ -1261,6 +1336,9 @@ const visitApp = (() => {
  }
 
  function clear() {
+  clearRoute();
+  $('visitRoute').hidden = true;
+  $('showRoute').setAttribute('aria-expanded','false');
   session++;
   stopTimer();
   visits = [];

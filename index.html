@@ -157,7 +157,7 @@ textarea {resize:vertical}
 .card-list-item>.row{margin:0;border:0;background:transparent}
 .card-list-item>.card-memo{margin:0;padding:0 14px 9px}
 .card-list-item>.card-memo summary{padding:6px 0}
-</style></head><body><main><header class="app-header">
+.grid button small{font-size:clamp(9px,2.6vw,12px);line-height:1.2;overflow-wrap:anywhere}</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -186,7 +186,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.6</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.7</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -634,7 +634,9 @@ function draw(){
  const cal=mode==='cal';
  $('calendar').hidden=!cal;
  $('searchBox').hidden=cal;
- if(cal)drawCalendar();
+ const dates=cal ? visitApp.calendarVisits() : null;
+ const daily=dates?.get(selected) || [];
+ if(cal)drawCalendar(dates);
 
  const term=$('query').value.trim().toLowerCase();
  const number=cal ? '' : phoneQuery(term.normalize('NFKC'));
@@ -646,8 +648,16 @@ function draw(){
    (card.person || '').toLowerCase().replace(/\s+/gu,'').includes(term.replace(/\s+/gu,''));
  }).sort((a,b)=>dateDirection*(a.date.localeCompare(b.date)||a.created-b.created));
 
- $('heading').textContent=(cal?selected:'名刺一覧')+' · '+found.length+'枚';
+ $('heading').textContent=(cal?selected:'名刺一覧')+' · '+found.length+'枚'+(cal ? '/'+companyCount(daily)+'社' : '');
  $('list').replaceChildren();
+ if(cal){
+  $('list').append(node('h3','訪問先'));
+  for(const visit of daily.sort(visitCsv.compareSchedule)){
+   $('list').append(node('p',[visitCsv.scheduleLabel(visit),visit.company,visitCsv.stage(visit)].filter(Boolean).join('　')));
+  }
+  if(!daily.length)$('list').append(node('p','この日の訪問はありません。'));
+  $('list').append(node('h3','受け取った名刺'));
+ }
  if(!found.length){
   const empty=cal?'この日に受け取った名刺はありません。':term?'該当する名刺はありません。':'「名刺を撮る」から最初の1枚を登録できます。';
   $('list').append(node('p',empty));
@@ -684,12 +694,15 @@ function draw(){
   }
  }
 }
-function drawCalendar(){
+function companyCount(visits){
+ return new Set(visits.map(visit=>visit.company.normalize('NFKC').trim())).size;
+}
+function drawCalendar(dates){
  const [y,m]=selected.split('-').map(Number), grid=$('grid');grid.replaceChildren();$('month').textContent=y+'年 '+m+'月';
  for(const s of '日月火水木金土')grid.append(node('small',s));
  for(let i=0;i<new Date(y,m-1,1).getDay();i++)grid.append(node('span',''));
  const counts=new Map();for(const r of rows)counts.set(r.date,1+(counts.get(r.date)||0));
- for(let d=1;d<=new Date(y,m,0).getDate();d++){const date=localDate(new Date(y,m-1,d)),b=node('button',d);if(counts.has(date))b.append(node('small',counts.get(date)+'枚'));if(date===selected)b.className='active';b.setAttribute('aria-pressed',date===selected);b.onclick=()=>{selected=date;draw()};grid.append(b)}
+ for(let d=1;d<=new Date(y,m,0).getDate();d++){const date=localDate(new Date(y,m-1,d)),b=node('button',d);b.append(node('small',(counts.get(date)||0)+'枚/'+companyCount(dates.get(date)||[])+'社'));if(date===selected)b.className='active';b.setAttribute('aria-pressed',date===selected);b.onclick=()=>{selected=date;draw()};grid.append(b)}
 }
 function shift(n){const [y,m]=selected.split('-').map(Number);selected=localDate(new Date(y,m-1+n,1));draw()}
 $('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('query').oninput=draw;
@@ -751,7 +764,10 @@ function renderScreen(screen, nextMode) {
   $(id).classList.toggle('active', active);
   $(id).setAttribute('aria-pressed', active);
  }
- if (screen === 'browse') draw();
+ if (screen === 'browse') {
+  draw();
+  if (mode === 'cal') visitApp.refresh().catch(error => message(error.message));
+ }
  visitApp.render(screen);
  scrollTo(0, 0);
 }
@@ -903,7 +919,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=21.9"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=22.3"></script>
+<script src="./visits.js?v=22.7"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

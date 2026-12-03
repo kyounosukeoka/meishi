@@ -620,6 +620,7 @@ const visitApp = (() => {
   dayMemos.clear();
   for (const record of latest) if (isDayMemo(record)) dayMemos.set(record.date,record);
   if (currentScreen === 'visits') renderHub();
+  if (currentScreen === 'browse' && mode === 'cal') draw();
  }
 
  function enqueueWrite(operation) {
@@ -1357,5 +1358,14 @@ const visitApp = (() => {
   });
  }
 
- return {render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isDayMemo, isBusy:()=>busy};
+ function calendarVisits() {
+  const dates = new Map();
+  for (const visit of visits) {
+   if (visitStage(visit) === '中止') continue;
+   if (!dates.has(visit.date)) dates.set(visit.date, []);
+   dates.get(visit.date).push(visit);
+  }
+  return dates;
+ }
+ return {calendarVisits, render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isDayMemo, isBusy:()=>busy};
 })();

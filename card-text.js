@@ -18,13 +18,19 @@ function extractCardCandidates(text) {
  const urlLine = /(?:https?:\/\/|www\.|\bURL\b)/iu;
 
  const phonePattern = /(?<![\dA-Za-z@])(?:\+81[ \t-]*(?:\(0\)[ \t-]*)?(?:\(\d{1,4}\)[ \t-]*|\d{1,4}[ \t-]+)\d{1,4}[ \t-]+\d{3,4}|(?:\(0\d{1,4}\)[ \t-]*|0\d{1,4}[ \t-]+)\d{1,4}[ \t-]+\d{3,4}|0\d{1,4}[ \t]*\(\d{1,4}\)[ \t-]*\d{3,4}|\+81[ \t-]*(?:\(0\)[ \t-]*)?\d{9,10}|0\d{9,10})(?!\d)/gu;
- const found = {company: [], person: [], familyName: [], givenName: [], role: [], address: [], email: [], tel: [], mobile: []};
+ const found = {company: [], person: [], familyName: [], givenName: [], role: [], address: [], email: [], tel: [], mobile: [], memo: []};
  const unsplitNames = new Set();
  const namePartLabel = /^(?:(姓|苗字|名字|family name|last name|surname)|(名|下の名前|given name|first name)|氏名\s*\(区切り不明\))\s*:/iu;
  const occupied = new Set();
 
  for (const [index, line] of lines.entries()) {
   const value = line.value;
+  const memo = line.original.match(/^(?:ひとことメモ|会社概要)\s*[:：]\s*(.*)$/u);
+  if (memo) {
+   if (memo[1]) found.memo.push(memo[1]);
+   occupied.add(index);
+   continue;
+  }
   const namePart = value.match(namePartLabel);
   if (namePart) {
    const valueAsPrinted = line.original.replace(/^[^:：]+[:：]\s*/u,'').trim();
@@ -129,7 +135,7 @@ function extractCardCandidates(text) {
 }
 
 const ocrFields = [
- ['company', '社名'], ['familyName', '姓（苗字）'], ['givenName', '名（下の名前）'],
+ ['memo', 'ひとことメモ'], ['company', '社名'], ['familyName', '姓（苗字）'], ['givenName', '名（下の名前）'],
  ['person', '氏名（まとめて）'], ['role', '部署・役職'], ['address', '住所'],
  ['email', 'メールアドレス'], ['tel', '電話番号（代表・種別不明）'], ['mobile', '直通・携帯'],
 ];
@@ -170,7 +176,7 @@ function reflectOcrField(key, value) {
   return;
  }
  field(key).value = value;
- if (!nameKeys.includes(key)) $('more').open = true;
+ if (key !== 'memo' && !nameKeys.includes(key)) $('more').open = true;
 }
 
 function showOcrCandidates() {
@@ -191,9 +197,15 @@ function showOcrCandidates() {
  ocrStatus.textContent = hasText && !count ? '候補が見つかりませんでした。入力欄に直接記入できます。' : '';
 }
 
-ocrInput.addEventListener('input', showOcrCandidates);
+ocrInput.addEventListener('input', event => {
+ showOcrCandidates();
+ if (event.inputType === 'insertFromPaste' && !$('ocrFill').disabled) fillEmptyOcrFields();
+});
+ocrInput.addEventListener('paste', () => setTimeout(() => {
+ if (currentScreen === 'editor' && ocrInput.value.trim() && !$('ocrFill').disabled) fillEmptyOcrFields();
+}, 0));
 form.addEventListener('reset', () => queueMicrotask(showOcrCandidates));
-$('ocrFill').onclick = () => {
+function fillEmptyOcrFields() {
  let filled = 0;
  for (const [key, {select}] of ocrOptions) {
   if (!select.value || field(key).value.trim()) continue;
@@ -203,4 +215,5 @@ $('ocrFill').onclick = () => {
   filled++;
  }
  ocrStatus.textContent = filled ? filled + '項目を入力欄に反映しました。' : '候補がある項目にはすでに情報が入力されています。';
-};
+}
+$('ocrFill').onclick = fillEmptyOcrFields;

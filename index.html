@@ -182,7 +182,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.3</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.4</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -512,6 +512,7 @@ textarea {resize:vertical}
 直通：
 携帯：
 メール：
+ひとことメモ：
 
 ・姓（苗字）と名（下の名前）は別々の行にしてください（例：姓：山田、名：太郎）。ローマ字の氏名も、名前の並びだけで判断せず、区別できるときだけ分けてください。区切りが不明な場合は「氏名（区切り不明）：」の1行に名刺の表記をそのまま出力してください。
 ・社名は「株式会社」「（株）」なども含め、名刺の表記を保ってください。
@@ -519,14 +520,15 @@ textarea {resize:vertical}
 ・住所は、郵便番号があれば「〒060-0001」の形式で行頭に置き、その後に住所を続けてください。住所が複数行に分かれていても、建物名や階数まで1行につなげてください。
 ・電話番号は半角数字と半角ハイフンで表記してください（例：011-234-5678）。代表・直通・携帯は名刺の表記に従ってください。種別が不明な電話番号は「電話：」とし、FAX番号は省いてください。
 ・メールアドレスは半角で、記載どおりに転記してください。
-・記載のない項目は行ごと省き、文字や数字を推測して補わないでください。前置き、箇条書き記号、説明文は加えず、項目の行だけを出力してください。</textarea>
+・ひとことメモには、社名と所在地などで企業を特定し、名刺やその企業の公式情報で確認できた主力製品・サービスと主な事業内容を、日本語100字程度で1行にまとめてください。確認できない場合はこの行を省いてください。
+・その他の項目で記載のない項目は行ごと省き、文字や数字を推測して補わないでください。前置き、箇条書き記号、説明文は加えず、項目の行だけを出力してください。</textarea>
 <details id="ocrPanel" class="panel ocr-panel">
- <summary>名刺から読み取ったテキストを貼り付ける</summary>
+ <summary style="display:flex;align-items:center;gap:.5rem"><span>名刺から読み取ったテキストを貼り付ける</span><button type="submit" class="primary" style="margin-inline-start:auto;flex:none">保存</button></summary>
  <p id="ocrHelp" class="hint">写真アプリなどで名刺の文字をコピーし、下の欄に貼り付けます。</p>
  <label>読み取ったテキスト<textarea id="ocr" rows="4" autocomplete="off" spellcheck="false" placeholder="ここに貼り付け"></textarea></label>
  <div id="ocrResults" hidden>
   <h3>入力候補</h3>
-  <p class="hint">候補を確認してから反映してください。複数ある項目は、欄を開くと別の候補を選べます。</p>
+  <p class="hint">貼り付けると先頭の候補が空欄に入ります。複数ある項目は、欄を開くと別の候補を選べます。</p>
   <div id="ocrFields"></div>
   <button type="button" id="ocrFill" class="primary">空欄にまとめて反映</button>
   <p id="ocrStatus" class="hint" role="status"></p>
@@ -883,7 +885,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
  navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 </script>
-<script src="./card-text.js?v=12"></script>
+<script src="./card-text.js?v=22.4"></script>
 <script src="./visit-csv.js?v=21.9"></script>
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=21.9"></script>

@@ -112,16 +112,20 @@ const visitApp = (() => {
   const stops = visits.filter(v => v.startedAt && visitStage(v) !== '中止' &&
    visitCsv.asLocalInput(v.startedAt).slice(0,10) === day)
    .sort((a,b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
-  const points = stops.map(v => v.location || v.destination);
+  const planned = visits.filter(v => v.date === day && visitStage(v) === '予定')
+   .sort(visitCsv.compareSchedule);
+  const entries = stops.concat(planned);
+  const points = entries.map(v => v.startedAt ? v.location || v.destination : v.destination);
   const status = $('routeStatus');
   $('routeMap').hidden = !points.some(Boolean);
-  const labels = stops.map((v,i) => {
-   const label = visitCsv.asLocalInput(v.startedAt).slice(11,16) + '　' + v.company +
+  const labels = entries.map((v,i) => {
+   const when = v.startedAt ? visitCsv.asLocalInput(v.startedAt).slice(11,16) : visitCsv.scheduleLabel(v);
+   const label = [v.startedAt ? visitStage(v) : '未訪問', when, v.company].filter(Boolean).join('　') +
     (v.location ? '' : v.destination ? '（登録地点）' : '（位置未記録）');
    $('routeStops').append(node('li',label));
    return label;
   });
-  status.textContent = stops.length ? '矢印は訪問地点間の移動方向を示します。' : 'この日に開始した訪問はありません。';
+  status.textContent = entries.length ? '矢印は訪問地点間の移動方向を示します。' : 'この日の訪問先はありません。';
   if (!points.some(Boolean)) return;
   try {
    await loadRouteLibrary();
@@ -135,7 +139,7 @@ const visitApp = (() => {
    routeMap.fitBounds(L.latLngBounds(coords.filter(Boolean)),{padding:[24,24],maxZoom:16});
    coords.forEach((p,i) => {
     if (!p) return;
-    const prev = coords[i-1];
+    const prev = i < stops.length && coords[i-1];
     if (prev && !prev.equals(p)) {
      L.polyline([prev,p],{color:'#244b68',weight:4}).addTo(routeMap);
      const from = routeMap.project(prev), to = routeMap.project(p);
@@ -144,7 +148,7 @@ const visitApp = (() => {
      L.marker(routeMap.unproject(from.add(to).divideBy(2)),{interactive:false,keyboard:false,
       icon:L.divIcon({className:'route-arrow',html:arrow,iconSize:[24,24]})}).addTo(routeMap);
     }
-    L.marker(p,{title:labels[i],icon:L.divIcon({className:'route-number',html:String(i+1),iconSize:[26,26]})})
+    L.marker(p,{title:labels[i],icon:L.divIcon({className:i < stops.length ? 'route-number' : 'route-number route-planned',html:i < stops.length ? String(i+1) : '未',iconSize:[26,26]})})
      .addTo(routeMap).bindPopup(node('span',labels[i]));
    });
   } catch {if (generation === routeGeneration) status.textContent='地図を読み込めませんでした。通信状態を確認してください。';}

@@ -2,11 +2,11 @@
 
 const scope = self.registration.scope;
 const prefix = 'meishi-techo:' + scope + ':';
-const cacheName = prefix + '2.2.4';
+const cacheName = prefix + '2.2.5';
 const entry = new URL('./index.html', scope).href;
 const assets = ['index.html', 'manifest.webmanifest', 'tie-180.png', 'storage.js?v=22.3', 'exports.js?v=14', 'visit-csv.js?v=21.9',
  'visit-workflow.js?v=21.9', 'visit-radar.js?v=21.9', 'visit-geocode.js?v=21', 'visits.js?v=22.3', 'screens.js?v=22', 'visit-sync.js?v=22.3',
- 'card-text.js?v=22.4', 'tie-192.png', 'tie-512.png', 'tie-maskable-512.png'];
+ 'card-text.js?v=22.5', 'tie-192.png', 'tie-512.png', 'tie-maskable-512.png'];
 
 self.addEventListener('install', event => {
  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets.map(asset => new Request(new URL(asset, scope), {cache:'reload'})))));

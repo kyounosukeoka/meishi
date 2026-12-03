@@ -153,7 +153,7 @@ textarea {resize:vertical}
 .inline-check input {width:1.15rem;height:1.15rem}
 #visitReportText {min-height:11rem}
 #visitStatus {min-height:1.5em}
-</style></head><body><main><header class="app-header">
+.card-memo summary{list-style:none;cursor:pointer}.card-memo summary::-webkit-details-marker{display:none}.card-memo p{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -182,7 +182,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.4</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.2.5</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -540,7 +540,7 @@ textarea {resize:vertical}
 </div>
 <label id="unparsedName" hidden>氏名（区切り不明）<input name="person" autocomplete="off">
  <span class="hint">姓・名を入力すると、その内容で保存します。</span>
-</label><label>ひとことメモ<textarea name="memo" placeholder="その人の特徴・次に話したいこと"></textarea></label><label>受け取った日<input name="date" type="date" required></label><details id="more"><summary>会社・連絡先を入力</summary><label>社名<input name="company"></label><label>部署・役職<input name="role"></label><label>電話番号（代表）<input name="tel" type="tel"></label><label>直通・携帯<input name="mobile" type="tel"></label><label>住所<input name="address"></label><label>メール<input name="email" type="email"></label></details><p id="actions"></p><button id="save" class="primary" type="submit">保存</button> <button type="button" id="cancel">戻る</button> <button type="button" id="shareCard">この名刺を出力</button> <button type="button" id="exportContact" hidden>アドレスファイルで出力</button> <button type="button" id="remove">削除</button></fieldset></form>
+</label><details id="editorMemo" class="card-memo"><summary>▼メモ</summary><label>ひとことメモ<textarea name="memo" placeholder="その人の特徴・次に話したいこと"></textarea></label></details><label>受け取った日<input name="date" type="date" required></label><details id="more"><summary>会社・連絡先を入力</summary><label>社名<input name="company"></label><label>部署・役職<input name="role"></label><label>電話番号（代表）<input name="tel" type="tel"></label><label>直通・携帯<input name="mobile" type="tel"></label><label>住所<input name="address"></label><label>メール<input name="email" type="email"></label></details><p id="actions"></p><button id="save" class="primary" type="submit">保存</button> <button type="button" id="cancel">戻る</button> <button type="button" id="shareCard">この名刺を出力</button> <button type="button" id="exportContact" hidden>アドレスファイルで出力</button> <button type="button" id="remove">削除</button></fieldset></form>
 <p id="notice" role="status"></p><button id="shootNext" hidden>続けて撮る</button></main><nav aria-label="メインメニュー"><button id="all" disabled>名刺一覧</button><button id="shoot" class="primary" disabled>＋ 撮る</button><button id="cal" disabled>カレンダー</button><button id="visitsTab" disabled>訪問</button><button id="settingsTab" disabled>設定</button></nav><input id="camera" type="file" accept="image/*" capture="environment" hidden><input id="gallery" type="file" accept="image/*" hidden>
 <script src="./storage.js?v=22.3"></script>
 <script src="./exports.js?v=14"></script>
@@ -664,11 +664,17 @@ function draw(){
    photo.append(node('small','写真なし'));
   }
   const phones=cal ? [] : matchingNumbers(card,number).map(([label,value])=>label+' '+value);
-  const details=node('span',[card.person||'氏名未入力',card.company,...phones,card.memo,card.date].filter(Boolean).join('\n'));
+  const details=node('span',[card.person||'氏名未入力',card.company,...phones,card.date].filter(Boolean).join('\n'));
   details.className='row-details';
   button.append(photo,details);
   button.onclick=()=>edit(card);
   $('list').append(button);
+  if(card.memo){
+   const memo=node('details','');
+   memo.className='card-memo';
+   memo.append(node('summary','▼メモ'),node('p',card.memo));
+   $('list').append(memo);
+  }
  }
 }
 function drawCalendar(){
@@ -784,7 +790,7 @@ function populateEditor(record, saved) {
  field('person').value=unparsedName;
  updateUnparsedName();
  $('visitFromCard').hidden = !saved;
- $('more').open=false;$('ocrPanel').open=false;$('remove').hidden=!saved;$('shareCard').hidden=!saved;$('exportContact').hidden=!saved;$('formTitle').textContent=saved?'名刺の詳細':'名刺を登録';$('actions').replaceChildren();
+ $('editorMemo').open=false;$('more').open=false;$('ocrPanel').open=false;$('remove').hidden=!saved;$('shareCard').hidden=!saved;$('exportContact').hidden=!saved;$('formTitle').textContent=saved?'名刺の詳細':'名刺を登録';$('actions').replaceChildren();
  for(const [value,label,url] of [[draft.tel,'代表に電話','tel:'],[draft.mobile,'直通に電話','tel:'],[draft.email,'メール','mailto:'],[draft.address,'地図',mapSearch]])if(value){const a=node('a',label);a.href=url+(url==='tel:'?value.replace(/[^\d+]/g,''):encodeURIComponent(value));$('actions').append(a)}
  preview();
 }
@@ -885,7 +891,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
  navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 </script>
-<script src="./card-text.js?v=22.4"></script>
+<script src="./card-text.js?v=22.5"></script>
 <script src="./visit-csv.js?v=21.9"></script>
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=21.9"></script>

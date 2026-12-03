@@ -197,13 +197,15 @@ function showOcrCandidates() {
  ocrStatus.textContent = hasText && !count ? '候補が見つかりませんでした。入力欄に直接記入できます。' : '';
 }
 
-ocrInput.addEventListener('input', event => {
+function applyOcrInput() {
  showOcrCandidates();
- if (event.inputType === 'insertFromPaste' && !$('ocrFill').disabled) fillEmptyOcrFields();
+ if (!$('ocrFill').disabled) fillEmptyOcrFields();
+}
+ocrInput.addEventListener('input', event => {
+ if (!event.isComposing) applyOcrInput();
 });
-ocrInput.addEventListener('paste', () => setTimeout(() => {
- if (currentScreen === 'editor' && ocrInput.value.trim() && !$('ocrFill').disabled) fillEmptyOcrFields();
-}, 0));
+ocrInput.addEventListener('compositionend', applyOcrInput);
+ocrInput.addEventListener('change', applyOcrInput);
 form.addEventListener('reset', () => queueMicrotask(showOcrCandidates));
 function fillEmptyOcrFields() {
  let filled = 0;

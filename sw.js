@@ -2,10 +2,10 @@
 
 const scope = self.registration.scope;
 const prefix = 'meishi-techo:' + scope + ':';
-const cacheName = prefix + '2.3';
+const cacheName = prefix + '2.3.1';
 const entry = new URL('./index.html', scope).href;
 const assets = ['index.html', 'manifest.webmanifest', 'tie-180.png', 'storage.js?v=22.3', 'exports.js?v=14', 'visit-csv.js?v=21.9',
- 'visit-workflow.js?v=21.9', 'visit-radar.js?v=21.9', 'visit-geocode.js?v=21', 'visits.js?v=22.10', 'screens.js?v=22', 'visit-sync.js?v=22.3',
+ 'visit-workflow.js?v=21.9', 'visit-radar.js?v=23.1', 'visit-geocode.js?v=21', 'visits.js?v=23.1', 'screens.js?v=22', 'visit-sync.js?v=22.3',
  'card-text.js?v=22.5', 'tie-192.png', 'tie-512.png', 'tie-maskable-512.png'];
 
 self.addEventListener('install', event => {

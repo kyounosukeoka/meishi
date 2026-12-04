@@ -117,7 +117,9 @@ const visitApp = (() => {
   const entries = stops.concat(planned);
   const points = entries.map(v => v.startedAt ? v.location || v.destination : v.destination);
   const status = $('routeStatus');
-  $('routeMap').hidden = !points.some(Boolean);
+  const ends = radar.routeEndpoints();
+  const hasMap = Boolean(ends.start || ends.goal || points.some(Boolean));
+  $('routeMap').hidden = !hasMap;
   const labels = entries.map((v,i) => {
    const when = v.startedAt ? visitCsv.asLocalInput(v.startedAt).slice(11,16) : visitCsv.scheduleLabel(v);
    const label = [v.startedAt ? visitStage(v) : '未訪問', when, v.company].filter(Boolean).join('　') +
@@ -126,7 +128,8 @@ const visitApp = (() => {
    return label;
   });
   status.textContent = entries.length ? '数字は訪問を開始した順番です。' : 'この日の訪問先はありません。';
-  if (!points.some(Boolean)) return;
+  if (!ends.start || !ends.goal) status.textContent += ' 未設定のスタート・ゴールは設定画面で登録できます。';
+  if (!hasMap) return;
   try {
    await loadRouteLibrary();
    if (generation !== routeGeneration) return;
@@ -136,10 +139,25 @@ const visitApp = (() => {
     maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
    }).addTo(routeMap).on('tileerror',() => {if(generation === routeGeneration) status.textContent='背景地図を読み込めませんでした。';});
    const coords = points.map(p => p && L.latLng(p.latitude,p.longitude));
-   routeMap.fitBounds(L.latLngBounds(coords.filter(Boolean)),{padding:[24,24],maxZoom:16});
+   const toLatLng = p => p && L.latLng(p.latitude,p.longitude);
+   const start = toLatLng(ends.start), goal = toLatLng(ends.goal);
+   routeMap.fitBounds(L.latLngBounds([...coords,start,goal].filter(Boolean)),{padding:[24,24],maxZoom:16});
+   const endpoint = (point,title) => L.marker(point,{title,icon:L.divIcon({
+    className:'route-number route-endpoint',html:title,iconSize:[title.length*13+8,24]})
+   }).addTo(routeMap).bindPopup(node('span',title));
+   if (start && goal && start.equals(goal)) endpoint(start,'発・着');
+   else {
+    if (start) endpoint(start,'発');
+    if (goal) endpoint(goal,'着');
+   }
+   const last = coords[stops.length-1];
+   if (last && goal && !last.equals(goal)) {
+    L.polyline([last,goal],{color:'#435835',dashArray:'5 7',weight:3}).addTo(routeMap)
+     .bindPopup(node('span','設定したゴールまで'));
+   }
    coords.forEach((p,i) => {
     if (!p) return;
-    const prev = i < stops.length && coords[i-1];
+    const prev = i < stops.length && (i === 0 ? start : coords[i-1]);
     if (prev && !prev.equals(p)) {
      L.polyline([prev,p],{color:'#244b68',weight:4}).addTo(routeMap);
     }

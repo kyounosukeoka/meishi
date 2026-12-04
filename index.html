@@ -157,7 +157,7 @@ textarea {resize:vertical}
 .card-list-item>.row{margin:0;border:0;background:transparent}
 .card-list-item>.card-memo{margin:0;padding:0 14px 9px}
 .card-list-item>.card-memo summary{padding:6px 0}
-.grid button small{font-size:clamp(9px,2.6vw,12px);line-height:1.2;overflow-wrap:anywhere}#routeMap{height: min(55vh,430px);isolation:isolate}.route-number{display:grid;place-items:center;font:bold 14px sans-serif}.route-number{background:#163c50;color:white;border:2px solid white;border-radius:50%}.route-number.route-planned{background:#ac4b08}</style></head><body><main><header class="app-header">
+.grid button small{font-size:clamp(9px,2.6vw,12px);line-height:1.2;overflow-wrap:anywhere}#routeMap{height: min(55vh,430px);isolation:isolate}.route-number{display:grid;place-items:center;font:bold 14px sans-serif}.route-number{background:#163c50;color:white;border:2px solid white;border-radius:50%}.route-number.route-planned{background:#ac4b08}.route-number.route-endpoint{background:#435835;font-size:12px;white-space:nowrap}</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -186,7 +186,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.1</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>レーダーの本社位置</summary>
@@ -198,6 +198,13 @@ textarea {resize:vertical}
    </div>
   </form>
   <p class="hint" id="radarHeadquartersStatus" role="status"></p>
+ </details>
+ <details class="panel"><summary>マップのスタート・ゴール位置</summary>
+  <form id="routeSettings"><p class="hint">空欄の地点には「レーダーの本社位置」を使用します。</p>
+   <label>スタートの緯度・経度<input id="routeStart" placeholder="本社" autocomplete="off"></label>
+   <label>ゴールの緯度・経度<input id="routeGoal" placeholder="本社" autocomplete="off"></label>
+   <button type="submit" class="primary">位置を保存</button>
+  </form><p id="routeSettingsStatus" role="status"></p>
  </details>
  <details class="panel" id="visitCheckSettings">
   <summary>訪問後のチェック項目</summary>
@@ -919,9 +926,9 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./card-text.js?v=22.5"></script>
 <script src="./visit-csv.js?v=21.9"></script>
 <script src="./visit-workflow.js?v=21.9"></script>
-<script src="./visit-radar.js?v=21.9"></script>
+<script src="./visit-radar.js?v=23.1"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=22.10"></script>
+<script src="./visits.js?v=23.1"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

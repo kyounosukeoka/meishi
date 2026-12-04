@@ -365,7 +365,36 @@ const visitRadar = (() => {
    hqStatus.textContent = point ? '入力した座標を確認して保存してください。' : '現在地を取得できませんでした。';
   };
 
-  return {companyName,draw,renderSettings() {
+  const routeKey = hqKey + ':route-endpoints';
+  function routeOverrides() {
+   try {return JSON.parse(localStorage.getItem(routeKey)) || {}} catch {return {}}
+  }
+  function routeEndpoints() {
+   const saved = routeOverrides(), hq = headquarters();
+   return {start:saved.start || hq,goal:saved.goal || hq};
+  }
+  $('routeSettings').onsubmit = event => {
+   event.preventDefault();
+   const saved = {};
+   for (const [key,id,label] of [['start','routeStart','スタート'],['goal','routeGoal','ゴール']]) {
+    const value = $(id).value.trim();
+    if (!value) continue;
+    saved[key] = parsePoint(value);
+    if (!saved[key]) {
+     $('routeSettingsStatus').textContent = label + 'の緯度・経度を確認してください。';
+     $(id).focus(); return;
+    }
+   }
+   try {
+    localStorage.setItem(routeKey,JSON.stringify(saved));
+    $('routeSettingsStatus').textContent = 'スタート・ゴール位置を保存しました。';
+   } catch { $('routeSettingsStatus').textContent = '位置を保存できませんでした。'; }
+  };
+  return {companyName,draw,routeEndpoints,renderSettings() {
+   const overrides = routeOverrides();
+   $('routeStart').value = pointText(overrides.start);
+   $('routeGoal').value = pointText(overrides.goal);
+   $('routeSettingsStatus').textContent = '';
    hqInput.value = pointText(headquarters());
    hqStatus.textContent = '';
   },clear() {

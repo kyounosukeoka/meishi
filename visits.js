@@ -84,7 +84,33 @@ const visitApp = (() => {
  }
 
  let routeMap, routeLibrary, routeGeneration = 0;
+ let mapPosition = null, positionMarker = null, locatingSession = null;
+ function drawMapPosition() {
+  if (!routeMap || !mapPosition) return;
+  const coords = [mapPosition.latitude,mapPosition.longitude];
+  if (positionMarker) positionMarker.setLatLng(coords);
+  else positionMarker = window.L.circleMarker(coords,{radius:8,color:'#fff',weight:3,fillColor:'#1674d1',fillOpacity:1})
+   .addTo(routeMap).bindTooltip('現在地',{permanent:true,direction:'top'});
+ }
+ async function updateMapPosition() {
+  const token = session;
+  if (locatingSession === token || currentScreen === 'locked') return;
+  locatingSession = token;
+  const position = await currentLocation();
+  if (token !== session) return;
+  locatingSession = null;
+  if (currentScreen === 'locked') return;
+  if (!position) {
+   $('mapLocationStatus').textContent = mapPosition ? '現在地を更新できませんでした。前回の取得位置を表示しています。' : '現在地を取得できませんでした。端末の位置情報の許可を確認してください。';
+   return;
+  }
+  mapPosition = position;
+  $('mapLocationStatus').textContent = '現在地の取得時刻 ' + visitCsv.asLocalInput(position.timestamp).slice(11,16);
+  if (routeMap) drawMapPosition();
+  else if (currentScreen === 'visits' && !$('visitRoute').hidden) renderRoute();
+ }
  function clearRoute() {
+  positionMarker = null;
   routeGeneration++;
   routeMap?.remove();
   routeMap = null;
@@ -120,11 +146,11 @@ const visitApp = (() => {
   const points = entries.map(v => v.startedAt ? v.location || v.destination : v.destination);
   const status = $('routeStatus');
   const ends = radar.routeEndpoints();
-  const hasMap = Boolean(ends.start || ends.goal || points.some(Boolean));
+  const hasMap = Boolean(mapPosition || ends.start || ends.goal || points.some(Boolean));
   $('routeMap').hidden = !hasMap;
   const labels = entries.map((v,i) => {
    const when = v.startedAt ? visitCsv.asLocalInput(v.startedAt).slice(11,16) : visitCsv.scheduleLabel(v);
-   const label = [v.startedAt ? visitStage(v) : '未訪問', when, v.company].filter(Boolean).join('　') +
+   const label = [v.startedAt ? stageLabel(v) : '未訪問', when, v.company].filter(Boolean).join('　') +
     (v.location ? '' : v.destination ? '（登録地点）' : '（位置未記録）');
    $('routeStops').append(node('li',label));
    return label;
@@ -143,7 +169,8 @@ const visitApp = (() => {
    const coords = points.map(p => p && L.latLng(p.latitude,p.longitude));
    const toLatLng = p => p && L.latLng(p.latitude,p.longitude);
    const start = toLatLng(ends.start), goal = toLatLng(ends.goal);
-   routeMap.fitBounds(L.latLngBounds([...coords,start,goal].filter(Boolean)),{padding:[24,24],maxZoom:16});
+   routeMap.fitBounds(L.latLngBounds([...coords,start,goal,toLatLng(mapPosition)].filter(Boolean)),{padding:[24,24],maxZoom:16});
+   drawMapPosition();
    const endpoint = (point,title) => L.marker(point,{title,icon:L.divIcon({
     className:'route-number route-endpoint',html:title,iconSize:[title.length*13+8,24]})
    }).addTo(routeMap).bindPopup(node('span',title));
@@ -360,7 +387,7 @@ const visitApp = (() => {
    else if (overdue) row.classList.add('visit-list-overdue');
 
    const nextDeadline = visitCsv.followUps(visit).map(item => item.date).filter(Boolean).sort()[0];
-   const label = overdue ? '予定時刻を過ぎています' : state;
+   const label = overdue ? '予定時刻を過ぎています' : stageLabel(visit);
    button.append(node('strong', (includeDate ? showSchedule(visit) : visitCsv.scheduleLabel(visit)) + '　' + radar.companyName(visit)),
     node('small', label + (state === '訪問済み' && nextDeadline ? ' · 対応期限 ' + nextDeadline : '')));
    if (visit.purpose) button.append(node('small', visit.purpose));
@@ -505,8 +532,13 @@ const visitApp = (() => {
   if (saveCheckSettings([...items,name],'追加しました。')) checkName.value = '';
  };
 
+ const visitIcons = ['☕️','🅿️','👞'];
+ function stageLabel(visit) {
+  const stage = visitStage(visit);
+  return stage === '訪問済み' ? [stage,...visitIcons.filter(icon => visit.checkedItems?.includes(icon))].join(' ') : stage;
+ }
  function renderVisitChecks(selected = []) {
-  const current = new Set(configuredChecks());
+  const current = new Set([...visitIcons,...configuredChecks()]);
   const choices = new Set([...current,...selected]);
   const checked = new Set(selected);
   checkOptions.replaceChildren();
@@ -518,6 +550,7 @@ const visitApp = (() => {
    input.value = item;
    input.checked = checked.has(item);
    const text = node('span',item);
+   if (visitIcons.includes(item)) input.setAttribute('aria-label', {'☕️':'コーヒー','🅿️':'駐車場','👞':'革靴'}[item]);
    if (!current.has(item)) {
     const previous = node('small','この端末の設定外');
     previous.className = 'hint';
@@ -1416,6 +1449,8 @@ const visitApp = (() => {
  }
 
  function clear() {
+  mapPosition = locatingSession = null;
+  $('mapLocationStatus').textContent = '現在地は自動同期時に取得します。';
   clearRoute();
   $('visitRoute').hidden = true;
   $('showRoute').setAttribute('aria-expanded','false');
@@ -1532,5 +1567,5 @@ const visitApp = (() => {
   }
   return dates;
  }
- return {calendarVisits, render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isDayMemo, isBusy:()=>busy};
+ return {stageLabel,updateMapPosition,calendarVisits, render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isDayMemo, isBusy:()=>busy};
 })();

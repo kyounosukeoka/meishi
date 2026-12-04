@@ -98,7 +98,7 @@ textarea {resize:vertical}
 .visit-card-choices {display:grid;gap:6px;max-height:240px;overflow-y:auto}
 .visit-card-choices label {margin:0;display:flex;gap:8px;align-items:center;padding:6px}
 .visit-card-choices input {width:1.1rem;flex:none}
-.visit-radar-actions {display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;margin:12px 0}
+.visit-radar-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .visit-radar-actions button {min-height:44px;padding-inline:5px}
 .radar-controls {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
 .radar-controls label {flex:1 1 10rem;margin:0}
@@ -186,10 +186,10 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.2</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.3</strong></div>
  </section>
  <details class="panel" id="radarSettings">
-  <summary>レーダーの本社位置</summary>
+  <summary>本社の位置</summary>
   <form id="radarHeadquartersForm">
    <label>本社の緯度・経度<input type="text" id="radarHeadquarters" placeholder="例：(43.0618, 141.3545)" autocomplete="off"></label>
    <div class="buttons">
@@ -200,7 +200,7 @@ textarea {resize:vertical}
   <p class="hint" id="radarHeadquartersStatus" role="status"></p>
  </details>
  <details class="panel"><summary>マップのスタート・ゴール位置</summary>
-  <form id="routeSettings"><p class="hint">空欄の地点には「レーダーの本社位置」を使用します。</p>
+  <form id="routeSettings"><p class="hint">空欄の地点には「本社の位置」を使用します。</p>
    <label>スタートの緯度・経度<input id="routeStart" placeholder="本社" autocomplete="off"></label>
    <label>ゴールの緯度・経度<input id="routeGoal" placeholder="本社" autocomplete="off"></label>
    <button type="submit" class="primary">位置を保存</button>
@@ -322,7 +322,7 @@ textarea {resize:vertical}
  </div>
  <div class="visit-radar-actions">
   <button type="button" id="addLunch">昼食</button>
-  <button type="button" id="showRadar" aria-controls="visitRadar" aria-expanded="false">レーダー</button>
+  <button type="button" hidden id="showRadar" aria-controls="visitRadar" aria-expanded="false">レーダー</button>
   <button type="button" id="showRoute" aria-controls="visitRoute" aria-expanded="false">マップ</button>
  </div>
  <form class="panel" id="lunchForm" hidden>
@@ -334,7 +334,7 @@ textarea {resize:vertical}
   <button class="primary" id="saveLunch">記録する</button> <button type="button" id="cancelLunch">閉じる</button>
  </form>
  <div id="lunchList"></div>
- <section class="panel" id="visitRoute" hidden><h3>訪問の移動記録</h3><p class="hint"><b style="color:#163c50">●</b> 数字：訪問済み・訪問中　<b style="color:#ac4b08">●</b> 未：未訪問</p><p class="hint" id="routeStatus"></p><div id="routeMap" aria-label="訪問順の地図"></div><ol id="routeStops"></ol></section>
+ <section class="panel" id="visitRoute" hidden><h3>訪問の移動記録</h3><p class="hint"><b style="color:#163c50">●</b> 数字：訪問済み・訪問中　<b style="color:#ac4b08">●</b> 未：未訪問</p><p class="hint" id="routeStatus"></p><p class="hint" id="mapLocationStatus">現在地は自動同期時に取得します。</p><div id="routeMap" aria-label="訪問順の地図"></div><ol id="routeStops"></ol></section>
  <section class="panel" id="visitRadar" hidden aria-labelledby="visitRadarTitle">
   <h3 id="visitRadarTitle">今日の訪問レーダー</h3>
   <div class="radar-controls">
@@ -672,7 +672,7 @@ function draw(){
  if(cal){
   $('list').append(node('h3','訪問先'));
   for(const visit of daily.sort(visitCsv.compareSchedule)){
-   $('list').append(node('p',[visitCsv.scheduleLabel(visit),visit.company,visitCsv.stage(visit)].filter(Boolean).join('　')));
+   $('list').append(node('p',[visitCsv.scheduleLabel(visit),visit.company,visitApp.stageLabel(visit)].filter(Boolean).join('　')));
   }
   if(!daily.length)$('list').append(node('p','この日の訪問はありません。'));
   $('list').append(node('h3','受け取った名刺'));
@@ -938,7 +938,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.1"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.2"></script>
+<script src="./visits.js?v=23.3"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>
@@ -946,5 +946,5 @@ if('serviceWorker' in navigator && window.isSecureContext){
  <ul id="visitSyncConflicts"></ul>
  <button type="button" id="visitSyncLater">閉じる</button>
 </dialog>
-<script src="./visit-sync.js?v=22.3"></script>
+<script src="./visit-sync.js?v=23.3"></script>
 </body></html>

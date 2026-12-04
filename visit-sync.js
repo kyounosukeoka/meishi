@@ -309,6 +309,7 @@ const visitSync = (() => {
    await run(async () => {
     const {api} = await client();
     if (!(await api.auth.getSession()).data?.session) return;
+    void visitApp.updateMapPosition();
     for (const card of kinds) {
      try { await sync(card,true); }
      catch (error) { status.textContent = '自動同期：' + error.message; }

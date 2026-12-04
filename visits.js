@@ -35,6 +35,8 @@ const visitApp = (() => {
  const dateFormat = /^\d{4}-\d{2}-\d{2}$/u;
  const timeFormat = /^(?:[01]\d|2[0-3]):[0-5]\d$/u;
  const displayTime = new Intl.DateTimeFormat('ja-JP', {timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+ let lunches = [];
+ let lunchDraft;
  let visits = [];
  let day = '';
  let lastToday = '';
@@ -172,11 +174,68 @@ const visitApp = (() => {
   $('showRoute').setAttribute('aria-expanded',String(!panel.hidden));
   renderRoute();
  };
+ function closeLunch() {
+  lunchDraft = null;
+  $('lunchForm').reset();
+  $('lunchForm').hidden = true;
+ }
+ function drawLunches() {
+  if (lunchDraft && lunchDraft.date !== day) closeLunch();
+  const list = $('lunchList'); list.replaceChildren();
+  for (const lunch of lunches.filter(item => item.date === day).sort((a,b)=>a.recordedAt.localeCompare(b.recordedAt))) {
+   const row = node('div',''); row.className = 'panel';
+   row.append(node('strong','昼食　' + lunch.shop + '　' + lunch.amount.toLocaleString('ja-JP') + '円 '));
+   if (lunch.location) {
+    const link = node('a','地図');
+    link.href = mapSearch + encodeURIComponent(lunch.location.latitude + ',' + lunch.location.longitude);
+    link.target = '_blank'; link.rel = 'noopener'; row.append(link);
+   }
+   const remove = node('button','削除'); remove.type = 'button';
+   remove.onclick = async () => {
+    if (!confirm(lunch.shop + 'の昼食記録を削除しますか？')) return;
+    try { await updateVisit(lunch.id,lunch.version,old => old?.kind === 'lunch' ? null : undefined); drawLunches(); }
+    catch (error) { message(error.message); }
+   };
+   row.append(remove); list.append(row);
+  }
+ }
+ $('addLunch').onclick = () => {
+  if (lunchDraft) { $('lunchShop').focus(); return; }
+  const draft = {date:day,recordedAt:new Date().toISOString(),position:currentLocation()};
+  lunchDraft = draft;
+  $('lunchForm').hidden = false;
+  $('lunchPosition').textContent = '現在地を取得しています…';
+  draft.position.then(point => {
+   if (draft === lunchDraft) $('lunchPosition').textContent = point ? '現在地を取得しました。' : '位置情報なしで記録できます。';
+  });
+ };
+ $('cancelLunch').onclick = closeLunch;
+ $('lunchReceipt').oninput = event => {
+  const lines = event.target.value.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const named = lines.find(s=>/^(?:店名|店舗名)\s*[:：]/.test(s));
+  const shop = named ? named.replace(/^[^:：]+[:：]\s*/,'') : lines.find(s=>!/(領収|レシート|合計|[0-9]{3}|〒)/.test(s));
+  const total = lines.map(s=>s.match(/^(?:税込合計|総合計|合計金額|合計|お会計)\s*[:：]?\s*[¥￥]?\s*([\d,]+)/)).find(Boolean);
+  if (shop) $('lunchShop').value = shop;
+  if (total) $('lunchAmount').value = total[1].replaceAll(',','');
+ };
+ $('lunchForm').onsubmit = async event => {
+  event.preventDefault();
+  const draft = lunchDraft, amount = Number($('lunchAmount').value), shop = $('lunchShop').value.trim();
+  if (!draft || draft.saving || !shop || !Number.isSafeInteger(amount) || amount < 0) return;
+  draft.saving = true;
+  try {
+   const location = await draft.position;
+   if (draft !== lunchDraft) return;
+   await updateVisit(crypto.randomUUID(),null,()=>({kind:'lunch',date:draft.date,recordedAt:draft.recordedAt,shop,amount,location}));
+   if (draft === lunchDraft) {closeLunch(); drawLunches();}
+  } catch(error) {message(error.message)} finally {draft.saving = false;}
+ };
  function renderHub() {
   const dateNow = today();
   if (!day || day === lastToday) day = dateNow;
   lastToday = dateNow;
   $('visitDay').value = day;
+  drawLunches();
   renderDayMemo();
   renderRoute();
   const daily = visits.filter(visit => visit.date === day).sort(visitCsv.compareSchedule);
@@ -708,7 +767,8 @@ const visitApp = (() => {
   }
   const latest = await storage.unpack(state.visits, key, 'visit');
   if (currentSession !== session || lock?.id !== appLock?.id || changesAtStart !== visitChanges) return;
-  visits = latest.filter(record => !isDayMemo(record));
+  lunches = latest.filter(record => record.kind === 'lunch');
+  visits = latest.filter(record => !isDayMemo(record) && record.kind !== 'lunch');
   dayMemos.clear();
   for (const record of latest) if (isDayMemo(record)) dayMemos.set(record.date,record);
   if (currentScreen === 'visits') renderHub();
@@ -749,7 +809,10 @@ const visitApp = (() => {
    }, {revision: state.revision, lock: state.lock});
    if (currentSession !== session || lock?.id !== appLock?.id) return false;
    visitChanges++;
-   if (isDayMemo(visit)) dayMemos.set(visit.date,visit);
+   if (visit?.kind === 'lunch' || old?.kind === 'lunch') {
+    lunches = lunches.filter(item => item.id !== id);
+    if (visit) lunches.push(visit);
+   } else if (isDayMemo(visit)) dayMemos.set(visit.date,visit);
    else {
     visits = visits.filter(item => item.id !== id);
     if (visit) visits.push(visit);
@@ -1033,7 +1096,7 @@ const visitApp = (() => {
     return false;
    }
    const existing = await storage.unpack(state.visits,key,'visit');
-   const keys = new Set(existing.filter(visit => !isDayMemo(visit) && !visit.cancelled).map(visitKey));
+   const keys = new Set(existing.filter(visit => !isDayMemo(visit) && visit.kind !== 'lunch' && !visit.cancelled).map(visitKey));
    const packed = [];
    for (const item of selected) {
     const candidate = {...newVisit(),...item,date,intentOwner:''};
@@ -1237,7 +1300,7 @@ const visitApp = (() => {
     return false;
    }
    const existing = await storage.unpack(state.visits, key, 'visit');
-   const sameContent = new Set(existing.filter(record => !isDayMemo(record)).map(visitCsv.fingerprint));
+   const sameContent = new Set(existing.filter(record => !isDayMemo(record) && record.kind !== 'lunch').map(visitCsv.fingerprint));
    const additions = [];
    let skipped = 0;
    for (const record of incoming) {
@@ -1359,6 +1422,7 @@ const visitApp = (() => {
   session++;
   stopTimer();
   visits = [];
+  lunches = []; closeLunch(); $('lunchList').replaceChildren();
   dayMemos.clear();
   dayMemoDrafts.clear();
   dayMemoForm.hidden = true;
@@ -1408,6 +1472,12 @@ const visitApp = (() => {
    return {latitude:location.latitude,longitude:location.longitude,accuracy:location.accuracy,timestamp:location.timestamp};
   }
   return records.map(record => {
+   if (record?.kind === 'lunch') {
+    const {id,version,date,shop,amount,recordedAt,location} = record;
+    if (typeof id !== 'string' || !id || typeof version !== 'string' || !version || !visitCsv.date(date) ||
+     typeof shop !== 'string' || !shop.trim() || !Number.isSafeInteger(amount) || amount < 0 || !recordedAt || !dateTime(recordedAt)) throw new Error();
+    return {id,version,date,kind:'lunch',shop,amount,recordedAt,location:readLocation(location)};
+   }
    if (isDayMemo(record)) {
     const {id,version,date,text} = record;
     if (typeof date !== 'string' || !dateFormat.test(date) || !visitCsv.date(date) || id !== dayMemoId(date) ||

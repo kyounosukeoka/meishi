@@ -257,6 +257,73 @@ const visitApp = (() => {
    if (draft === lunchDraft) {closeLunch(); drawLunches();}
   } catch(error) {message(error.message)} finally {draft.saving = false;}
  };
+ const finishedCards = new Map();
+ const finishedWrites = new Set();
+ function finishedCard(visit) {
+  const card = node('article',''); card.className = 'panel';
+  const title = node('h4',''), status = node('small','');
+  status.setAttribute('role','status');
+  card.append(title);
+  const fields = {};
+  for (const [key,caption] of [['result','結果・得たこと'],['note','補足メモ']]) {
+   const label = node('label',caption), input = document.createElement('textarea');
+   input.rows = 4; label.append(input); card.append(label);
+   const field = fields[key] = {input,base:visit[key] || '',dirty:false,running:null};
+   input.value = field.base;
+   const save = async () => {
+    while (field.dirty) {
+     const value = input.value;
+     status.textContent = '保存中…';
+     const saved = await updateVisit(visit.id,null,old => {
+      if (!old || visitStage(old) !== '訪問済み') throw new Error('訪問状態が変更されました。');
+      if ((old[key] || '') !== field.base && old[key] !== value) throw new Error('他の画面でメモが更新されました。入力内容をコピーして再確認してください。');
+      return {...old,[key]:value};
+     });
+     if (!saved) throw new Error('保存できませんでした。');
+     field.base = value;
+     field.dirty = input.value !== value;
+    }
+    if (!Object.values(fields).some(f => f.dirty)) status.textContent = '保存済み';
+   };
+   input.oninput = () => {
+    field.dirty = true;
+    if (field.running) return;
+    field.running = save().catch(error => {status.textContent = error.message;}).finally(() => {
+     finishedWrites.delete(field.running); field.running = null;
+    });
+    finishedWrites.add(field.running);
+   };
+   input.onblur = () => {if (field.dirty && !field.running) input.oninput();};
+  }
+  card.append(status);
+  return {card,title,fields};
+ }
+ function drawFinished(daily) {
+  if ($('finishedPanel').hidden) return;
+  const strip = $('finishedStrip');
+  const done = daily.filter(v => visitStage(v) === '訪問済み')
+   .sort((a,b) => Date.parse(a.startedAt || a.endedAt) - Date.parse(b.startedAt || b.endedAt));
+  const ids = new Set(done.map(v => v.id));
+  for (const [id,entry] of finishedCards) if (!ids.has(id)) {
+   entry.card.remove(); finishedCards.delete(id);
+  }
+  if (!done.length) {strip.textContent = 'この日に終了した訪問はありません。'; return;}
+  if (!strip.firstElementChild) strip.replaceChildren();
+  done.forEach((v,index) => {
+   const entry = finishedCards.get(v.id) || finishedCard(v);
+   finishedCards.set(v.id,entry);
+   entry.title.textContent = [visitCsv.asLocalInput(v.startedAt).slice(11,16),v.company].filter(Boolean).join('　');
+   for (const [key,field] of Object.entries(entry.fields)) {
+    if (!field.dirty && !field.running && field.base !== (v[key] || '')) field.input.value = field.base = v[key] || '';
+   }
+   if (strip.children[index] !== entry.card) strip.insertBefore(entry.card,strip.children[index] || null);
+  });
+ }
+ $('showFinished').onclick = () => {
+  const panel = $('finishedPanel'); panel.hidden = !panel.hidden;
+  $('showFinished').setAttribute('aria-expanded',String(!panel.hidden));
+  if (!panel.hidden) drawFinished(visits.filter(v => v.date === day));
+ };
  function renderHub() {
   const dateNow = today();
   if (!day || day === lastToday) day = dateNow;
@@ -266,6 +333,7 @@ const visitApp = (() => {
   renderDayMemo();
   renderRoute();
   const daily = visits.filter(visit => visit.date === day).sort(visitCsv.compareSchedule);
+  drawFinished(daily);
   const openVisits = visits.filter(visit => visit.date !== day && visitStage(visit) === '訪問中');
   const now = Date.now();
   const featured = day === today() ? focusVisit(daily, now) : null;
@@ -651,7 +719,8 @@ const visitApp = (() => {
   afterSaveStatus.textContent = draft?.error || (draft ? '保存中…' : '変更は自動保存されます。');
  }
 
- function openRecord(id) {
+ async function openRecord(id) {
+  if (finishedWrites.size) await Promise.all([...finishedWrites]);
   const visit = lookup(id);
   if (!visit || busy) return;
   show('visitRecord');
@@ -1279,6 +1348,7 @@ const visitApp = (() => {
  }
 
  async function flushAfterSaves() {
+  await Promise.all([...finishedWrites]);
   return (await Promise.all([...afterDrafts.keys()].map(id => flushAfterSave(id)))).every(Boolean);
  }
 
@@ -1449,6 +1519,8 @@ const visitApp = (() => {
  }
 
  function clear() {
+  finishedCards.clear(); $('finishedStrip').replaceChildren(); $('finishedPanel').hidden = true;
+  $('showFinished').setAttribute('aria-expanded','false');
   mapPosition = locatingSession = null;
   $('mapLocationStatus').textContent = '現在地は自動同期時に取得します。';
   clearRoute();

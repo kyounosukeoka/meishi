@@ -98,7 +98,7 @@ textarea {resize:vertical}
 .visit-card-choices {display:grid;gap:6px;max-height:240px;overflow-y:auto}
 .visit-card-choices label {margin:0;display:flex;gap:8px;align-items:center;padding:6px}
 .visit-card-choices input {width:1.1rem;flex:none}
-.visit-radar-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.visit-radar-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 .visit-radar-actions button {min-height:44px;padding-inline:5px}
 .radar-controls {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
 .radar-controls label {flex:1 1 10rem;margin:0}
@@ -157,7 +157,11 @@ textarea {resize:vertical}
 .card-list-item>.row{margin:0;border:0;background:transparent}
 .card-list-item>.card-memo{margin:0;padding:0 14px 9px}
 .card-list-item>.card-memo summary{padding:6px 0}
-.grid button small{font-size:clamp(9px,2.6vw,12px);line-height:1.2;overflow-wrap:anywhere}#routeMap{height: min(55vh,430px);isolation:isolate}.route-number{display:grid;place-items:center;font:bold 14px sans-serif}.route-number{background:#163c50;color:white;border:2px solid white;border-radius:50%}.route-number.route-planned{background:#ac4b08}.route-number.route-endpoint{background:#435835;font-size:12px;white-space:nowrap}</style></head><body><main><header class="app-header">
+.grid button small{font-size:clamp(9px,2.6vw,12px);line-height:1.2;overflow-wrap:anywhere}#routeMap{height: min(55vh,430px);isolation:isolate}.route-number{display:grid;place-items:center;font:bold 14px sans-serif}.route-number{background:#163c50;color:white;border:2px solid white;border-radius:50%}.route-number.route-planned{background:#ac4b08}.route-number.route-endpoint{background:#435835;font-size:12px;white-space:nowrap}body:has(#visits:not([hidden]) #finishedPanel:not([hidden])){touch-action:pan-x pan-y pinch-zoom}
+#finishedStrip{display:flex;gap:10px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 8px}
+#finishedStrip article{flex:0 0 min(84%,23rem);min-width:0;margin:0}
+#finishedStrip textarea{width:100%;box-sizing:border-box}
+</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -186,7 +190,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.3</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.4</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -324,7 +328,9 @@ textarea {resize:vertical}
   <button type="button" id="addLunch">昼食</button>
   <button type="button" hidden id="showRadar" aria-controls="visitRadar" aria-expanded="false">レーダー</button>
   <button type="button" id="showRoute" aria-controls="visitRoute" aria-expanded="false">マップ</button>
+  <button type="button" id="showFinished" aria-controls="finishedPanel" aria-expanded="false">全表示</button>
  </div>
+ <section id="finishedPanel" hidden aria-labelledby="finishedHeading"><h3 id="finishedHeading">訪問後の記録</h3><div id="finishedStrip"></div></section>
  <form class="panel" id="lunchForm" hidden>
   <h3>昼食を記録</h3>
   <label>レシートの読み取りテキスト（任意）<textarea id="lunchReceipt" placeholder="店名と合計金額を自動入力"></textarea></label>
@@ -938,7 +944,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.1"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.3"></script>
+<script src="./visits.js?v=23.4"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

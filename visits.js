@@ -195,11 +195,23 @@ const visitApp = (() => {
    });
   } catch {if (generation === routeGeneration) status.textContent='地図を読み込めませんでした。通信状態を確認してください。';}
  }
+ function closeRoute() {
+  $('visitRoute').hidden = true;
+  $('showRoute').setAttribute('aria-expanded','false');
+  clearRoute();
+ }
+ function closeFinished() {
+  $('finishedPanel').hidden = true;
+  $('showFinished').setAttribute('aria-expanded','false');
+ }
  $('showRoute').onclick = () => {
   const panel = $('visitRoute');
-  panel.hidden = !panel.hidden;
-  $('showRoute').setAttribute('aria-expanded',String(!panel.hidden));
-  renderRoute();
+  const opening = panel.hidden;
+  if (opening) closeFinished();
+  else clearRoute();
+  panel.hidden = !opening;
+  $('showRoute').setAttribute('aria-expanded',String(opening));
+  if (opening) renderRoute();
  };
  function closeLunch() {
   lunchDraft = null;
@@ -320,9 +332,12 @@ const visitApp = (() => {
   });
  }
  $('showFinished').onclick = () => {
-  const panel = $('finishedPanel'); panel.hidden = !panel.hidden;
-  $('showFinished').setAttribute('aria-expanded',String(!panel.hidden));
-  if (!panel.hidden) drawFinished(visits.filter(v => v.date === day));
+  const panel = $('finishedPanel');
+  const opening = panel.hidden;
+  if (opening) closeRoute();
+  panel.hidden = !opening;
+  $('showFinished').setAttribute('aria-expanded',String(opening));
+  if (opening) drawFinished(visits.filter(v => v.date === day));
  };
  function renderHub() {
   const dateNow = today();
@@ -1519,8 +1534,7 @@ const visitApp = (() => {
  }
 
  function clear() {
-  finishedCards.clear(); $('finishedStrip').replaceChildren(); $('finishedPanel').hidden = true;
-  $('showFinished').setAttribute('aria-expanded','false');
+  finishedCards.clear(); $('finishedStrip').replaceChildren(); closeFinished();
   mapPosition = locatingSession = null;
   $('mapLocationStatus').textContent = '現在地は自動同期時に取得します。';
   clearRoute();

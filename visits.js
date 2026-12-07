@@ -50,6 +50,7 @@ const visitApp = (() => {
  let afterVersion = '';
  let visitChanges = 0;
  let linkedIds = new Set();
+ let linkedCompanyId = '';
  let busy = false;
  let session = 0;
  let timer;
@@ -677,6 +678,10 @@ const visitApp = (() => {
   return Array.from(checkOptions.querySelectorAll('input:checked'),input => input.value);
  }
 
+ function linkedCompany() {
+  const card = rows.find(card => card.id === linkedCompanyId);
+  return card?.company?.trim() || '';
+ }
  function linkedNames() {
   const cards = rows.filter(card => linkedIds.has(card.id));
   const unavailable = linkedIds.size - cards.length;
@@ -699,9 +704,15 @@ const visitApp = (() => {
    input.type = 'checkbox';
    input.checked = linkedIds.has(card.id);
    input.onchange = () => {
-    if (input.checked) linkedIds.add(card.id);
-    else linkedIds.delete(card.id);
+    if (input.checked) {
+     linkedIds.add(card.id);
+     if (card.company.trim()) linkedCompanyId = card.id;
+    } else {
+     linkedIds.delete(card.id);
+     if (linkedCompanyId === card.id) linkedCompanyId = '';
+    }
     linkedNames();
+    if (linkedCompany()) afterSaveStatus.textContent = '名刺の社名を訪問会社名に反映します。';
     queueAfterSave();
    };
    label.append(input, node('span', [card.person || '氏名未入力', card.company].filter(Boolean).join(' · ')));
@@ -760,6 +771,7 @@ const visitApp = (() => {
   renderVisitChecks(values.checkedItems);
   showFollowUps(values.followUpDraft ?? visitCsv.followUps(values));
   linkedIds = new Set(values.cardIds);
+  linkedCompanyId = '';
   afterSaveStatus.textContent = draft?.error || (draft ? '保存中…' : '変更は自動保存されます。');
  }
 
@@ -1343,6 +1355,7 @@ const visitApp = (() => {
   draft.values = {
    ...readFields(afterForm, afterKeys), followUps, followUpDate:followUps[0]?.date || '', followUpTask:followUps[0]?.task || '',
    followUpDraft:reminders.length > followUps.length ? reminders : null, cardIds:[...linkedIds], checkedItems:readVisitChecks(),
+   ...(linkedCompany() ? {company:linkedCompany()} : {}),
   };
   draft.error = '';
   afterSaveStatus.textContent = '保存中…';

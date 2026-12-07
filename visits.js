@@ -11,6 +11,7 @@ const visitApp = (() => {
  const afterForm = $('visitAfterForm');
  const afterSaveStatus = $('visitAfterSaveStatus');
  const afterDrafts = new Map();
+ const overviewDrafts = new Map();
  const liveMemo = $('visitLiveMemoText');
  const savedMemo = $('visitSavedMemo');
  const savedMemoText = $('visitSavedMemoText');
@@ -422,6 +423,9 @@ const visitApp = (() => {
   const report = visitWorkflow.report(day,daily);
   reportText.value = report.text;
   $('copyVisitReport').disabled = !report.text;
+  const overviewPrompt = dailyOverviewPrompt(daily);
+  $('copyVisitOverviewPrompt').disabled = !overviewPrompt;
+  $('visitOverviewPromptStatus').textContent = overviewPrompt ? '当日の訪問先 ' + [...new Set(daily.filter(visit => visitStage(visit) !== '中止' && visit.company.trim()).map(visit => companyKey(visit.company)))].length + '社分' : '訪問先を登録するとプロンプトを作成できます。';
   $('visitReportStatus').textContent = report.count ?
    '訪問済み ' + report.count + '件（予定外 ' + report.unplanned + '件） · 記録に未入力あり ' + report.incomplete + '件' :
    'この日の訪問済みの記録はまだありません。';
@@ -504,6 +508,64 @@ const visitApp = (() => {
   const entry = key && customerCompanies().find(item => companyKey(item.company) === key);
   return entry ? '訪問 ' + entry.count + '回 · 最終訪問日 ' + entry.lastDate : '';
  }
+ function dailyOverviewPrompt(entries) {
+  const companies = new Map();
+  for (const visit of entries) {
+   if (visitStage(visit) === '中止' || !visit.company.trim()) continue;
+   const key = companyKey(visit.company);
+   if (!companies.has(key)) companies.set(key,visit.company.trim());
+  }
+  if (!companies.size) return '';
+  return '以下の各会社について、公式サイトなど信頼できる情報を優先して確認し、主な事業内容と主力製品・サービスを50字程度で要約してください。推測は避け、前置きなしで「会社名：概要」の形式で1行ずつ出力してください。\n\n' + [...companies.values()].join('\n');
+ }
+
+ function queueCompanyOverview(visit, textarea, status) {
+  let draft = overviewDrafts.get(visit.id);
+  if (!draft) {
+   draft = {version:visit.version,value:''};
+   overviewDrafts.set(visit.id,draft);
+  }
+  draft.value = textarea.value.trim();
+  draft.error = '';
+  status.textContent = '保存中…';
+  clearTimeout(draft.timer);
+  if (!draft.pending) draft.timer = setTimeout(() => flushCompanyOverview(visit.id),350);
+ }
+
+ function flushCompanyOverview(id) {
+  const draft = overviewDrafts.get(id);
+  if (!draft) return Promise.resolve(true);
+  clearTimeout(draft.timer);
+  if (draft.pending) return draft.pending;
+  draft.pending = (async () => {
+   try {
+    while (overviewDrafts.get(id) === draft) {
+     const value = draft.value;
+     const saved = await updateVisit(id,draft.version,old => {
+      if (!old || old.kind === 'lunch' || isDayMemo(old)) return undefined;
+      return {...old,companyOverview:value};
+     });
+     if (overviewDrafts.get(id) !== draft) return false;
+     if (!saved) throw new Error('会社概要を保存できませんでした。');
+     draft.version = lookup(id).version;
+     if (draft.value !== value) continue;
+     overviewDrafts.delete(id);
+     return true;
+    }
+    return false;
+   } catch (error) {
+    if (overviewDrafts.get(id) === draft) {
+     draft.error = '自動保存できませんでした。';
+     message(draft.error + (error?.message ? ' ' + error.message : ''));
+    }
+    return false;
+   } finally {
+    draft.pending = null;
+   }
+  })();
+  return draft.pending;
+ }
+
  function visitList(entries, now, includeDate = false) {
   const list = node('ul', '');
   list.className = 'visit-list';
@@ -527,6 +589,18 @@ const visitApp = (() => {
    if (visit.purpose) button.append(node('small', visit.purpose));
    button.onclick = () => openRecord(visit.id);
    row.append(button);
+   const overview = document.createElement('textarea');
+   overview.className = 'visit-company-overview';
+   overview.rows = 2;
+   overview.placeholder = '会社概要（約50字）を貼り付け';
+   overview.setAttribute('aria-label', radar.companyName(visit) + 'の会社概要');
+   const draft = overviewDrafts.get(visit.id);
+   overview.value = draft?.value ?? visit.companyOverview ?? '';
+   overview.readOnly = busy;
+   const overviewStatus = node('small', draft?.error || '');
+   overviewStatus.className = 'visit-company-overview-status';
+   overview.oninput = () => queueCompanyOverview(visit,overview,overviewStatus);
+   row.append(overview,overviewStatus);
    const address = visitPlaceLink(visit.place);
    if (address) row.append(address);
    list.append(row);
@@ -1174,6 +1248,16 @@ const visitApp = (() => {
    message('選択した下書きをコピーしてください。');
   }
  };
+ $('copyVisitOverviewPrompt').onclick = async () => {
+  const prompt = dailyOverviewPrompt(visits.filter(visit => visit.date === day));
+  if (!prompt) return;
+  try {
+   await navigator.clipboard.writeText(prompt);
+   $('visitOverviewPromptStatus').textContent = 'Google AI用プロンプトをコピーしました。';
+  } catch {
+   $('visitOverviewPromptStatus').textContent = 'コピーできませんでした。端末のクリップボード権限を確認してください。';
+  }
+ };
 
  planForm.onsubmit = async event => {
   event.preventDefault();
@@ -1428,7 +1512,9 @@ const visitApp = (() => {
 
  async function flushAfterSaves() {
   await Promise.all([...finishedWrites]);
-  return (await Promise.all([...afterDrafts.keys()].map(id => flushAfterSave(id)))).every(Boolean);
+  const afterSaved = await Promise.all([...afterDrafts.keys()].map(id => flushAfterSave(id)));
+  const overviewSaved = await Promise.all([...overviewDrafts.keys()].map(id => flushCompanyOverview(id)));
+  return [...afterSaved,...overviewSaved].every(Boolean);
  }
 
  afterForm.oninput = event => {
@@ -1695,7 +1781,7 @@ const visitApp = (() => {
    const checkedItems = record.checkedItems === undefined ? [] : visitCsv.checklist(record.checkedItems);
    const destination = visitCsv.coordinates(record.destination?.latitude,record.destination?.longitude);
    if (record.destination != null && !destination) throw new Error();
-   if ([...visitContextKeys,'result','inVisitNote'].some(key => record[key] !== undefined && typeof record[key] !== 'string') ||
+   if ([...visitContextKeys,'result','inVisitNote','companyOverview'].some(key => record[key] !== undefined && typeof record[key] !== 'string') ||
        (record.unplanned !== undefined && typeof record.unplanned !== 'boolean')) throw new Error();
    return {id:record.id,version:record.version,...Object.fromEntries([...planKeys,...legacyAfterKeys].map(key=>[key,record[key]])),
     startedAt:record.startedAt,endedAt:record.endedAt,completed:record.completed === true,cancelled:record.cancelled === true,
@@ -1703,7 +1789,9 @@ const visitApp = (() => {
     cardIds:[...new Set(record.cardIds)], unplanned:record.unplanned === true,
     visitor:record.visitor || '',intentOwner:record.intentOwner || '',result:record.result || '',
     ...(record.visitorRole?.trim() ? {visitorRole:record.visitorRole.trim()} : {}), ...(visitOrder ? {visitOrder} : {}),
-    ...(record.inVisitNote ? {inVisitNote:record.inVisitNote} : {}), ...(checkedItems.length ? {checkedItems} : {}),
+    ...(record.inVisitNote ? {inVisitNote:record.inVisitNote} : {}),
+    ...(record.companyOverview?.trim() ? {companyOverview:record.companyOverview.trim()} : {}),
+    ...(checkedItems.length ? {checkedItems} : {}),
     ...(followUpDraft?.length ? {followUpDraft} : {}), ...(destination ? {destination} : {})};
   });
  }

@@ -161,6 +161,8 @@ textarea {resize:vertical}
 #finishedStrip{display:flex;gap:10px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 8px}
 #finishedStrip article{flex:0 0 min(84%,23rem);min-width:0;margin:0}
 #finishedStrip textarea{width:100%;box-sizing:border-box}
+.visit-company-overview{display:block;width:calc(100% - 16px);box-sizing:border-box;margin:0 8px 6px;min-height:3.2rem;resize:vertical}
+.visit-company-overview-status{display:block;min-height:1.1em;margin:0 8px 6px}
 .company-prompt{border:0;background:transparent;padding:0;color:inherit;text-align:left;font-weight:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
@@ -195,7 +197,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.11</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.12</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -419,7 +421,8 @@ textarea {resize:vertical}
   <summary>この日の日報下書き</summary>
   <p id="visitReportStatus" class="hint"></p>
   <textarea id="visitReportText" aria-label="日報下書き" readonly></textarea>
-  <div class="buttons"><button id="copyVisitReport" type="button">下書きをコピー</button></div>
+  <div class="buttons"><button id="copyVisitReport" type="button">下書きをコピー</button><button id="copyVisitOverviewPrompt" type="button">プロンプトをコピー</button></div>
+  <p id="visitOverviewPromptStatus" class="hint" role="status"></p>
  </details>
  <details class="panel" id="visitCsvPanel">
   <summary>CSV入出力</summary>
@@ -993,7 +996,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.11"></script>
+<script src="./visits.js?v=23.12"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

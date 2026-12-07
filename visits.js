@@ -273,10 +273,28 @@ const visitApp = (() => {
  };
  const finishedCards = new Map();
  const finishedWrites = new Set();
+ function companyResearchPrompt(company) {
+  return '会社名：' + company + '\n\n' +
+   '上記の会社について、公式サイトなど信頼できる情報を優先して確認し、主な事業内容と主力製品・サービスを100字程度で要約してください。推測は避け、補足メモに貼り付けられる要約文だけを出力してください。';
+ }
+ async function copyCompanyPrompt(company, status) {
+  try {
+   await navigator.clipboard.writeText(companyResearchPrompt(company));
+   status.textContent = '社名とGoogle AI用プロンプトをコピーしました。';
+  } catch {
+   status.textContent = 'コピーできませんでした。端末のクリップボード権限を確認してください。';
+  }
+ }
  function finishedCard(visit) {
   const card = node('article',''); card.className = 'panel';
   const title = node('h4',''), status = node('small','');
+  const company = node('button','');
+  company.type = 'button';
+  company.className = 'company-prompt';
+  company.title = '社名とGoogle AI用プロンプトをコピー';
+  company.onclick = () => copyCompanyPrompt(company.dataset.company, status);
   status.setAttribute('role','status');
+  title.append(company);
   card.append(title);
   const fields = {};
   for (const [key,caption] of [['result','結果・得たこと'],['note','補足メモ']]) {
@@ -310,7 +328,7 @@ const visitApp = (() => {
    input.onblur = () => {if (field.dirty && !field.running) input.oninput();};
   }
   card.append(status);
-  return {card,title,fields};
+  return {card,title,company,status,fields};
  }
  function drawFinished(daily) {
   if ($('finishedPanel').hidden) return;
@@ -326,7 +344,10 @@ const visitApp = (() => {
   done.forEach((v,index) => {
    const entry = finishedCards.get(v.id) || finishedCard(v);
    finishedCards.set(v.id,entry);
-   entry.title.textContent = [visitCsv.asLocalInput(v.startedAt).slice(11,16),v.company].filter(Boolean).join('　');
+   const time = visitCsv.asLocalInput(v.startedAt).slice(11,16);
+   entry.company.dataset.company = v.company || '';
+   entry.company.textContent = [time,v.company || '会社名未入力'].filter(Boolean).join('　');
+   entry.company.disabled = !v.company;
    for (const [key,field] of Object.entries(entry.fields)) {
     if (!field.dirty && !field.running && field.base !== (v[key] || '')) field.input.value = field.base = v[key] || '';
    }

@@ -365,7 +365,7 @@ const visitApp = (() => {
     if (featured.person) contact.append((address ? ' · ' : '') + featured.person);
     hero.append(contact);
    }
-   hero.append(node('p', featured.purpose));
+   hero.append(node('p', companyVisitSummary(featured.company)), node('p', featured.purpose));
    const button = node('button', featured.startedAt ? '訪問記録を開く' : '訪問開始');
    button.type = 'button';
    button.className = 'primary visit-primary';
@@ -454,6 +454,33 @@ const visitApp = (() => {
   }
  };
 
+ function companyKey(company) {
+  return (company || '').normalize('NFKC').trim().replace(/\s+/gu,'').toLowerCase();
+ }
+ function customerCompanies() {
+  const companies = new Map();
+  for (const visit of visits) {
+   if (visitStage(visit) !== '訪問済み' || !visit.company.trim()) continue;
+   const key = companyKey(visit.company);
+   const date = visitCsv.asLocalInput(visit.startedAt || visit.endedAt).slice(0,10) || visit.date;
+   const existing = companies.get(key);
+   if (!existing) companies.set(key,{company:visit.company.trim(),count:1,lastDate:date});
+   else {
+    existing.count++;
+    if (date > existing.lastDate) {
+     existing.lastDate = date;
+     existing.company = visit.company.trim();
+    }
+   }
+  }
+  return [...companies.values()].sort((left,right) => right.lastDate.localeCompare(left.lastDate) ||
+   left.company.localeCompare(right.company,'ja'));
+ }
+ function companyVisitSummary(company) {
+  const key = companyKey(company);
+  const entry = key && customerCompanies().find(item => companyKey(item.company) === key);
+  return entry ? '訪問 ' + entry.count + '回 · 最終訪問日 ' + entry.lastDate : '';
+ }
  function visitList(entries, now, includeDate = false) {
   const list = node('ul', '');
   list.className = 'visit-list';
@@ -472,7 +499,8 @@ const visitApp = (() => {
    const nextDeadline = visitCsv.followUps(visit).map(item => item.date).filter(Boolean).sort()[0];
    const label = overdue ? '予定時刻を過ぎています' : stageLabel(visit);
    button.append(node('strong', (includeDate ? showSchedule(visit) : visitCsv.scheduleLabel(visit)) + '　' + radar.companyName(visit)),
-    node('small', label + (state === '訪問済み' && nextDeadline ? ' · 対応期限 ' + nextDeadline : '')));
+    node('small', label + (state === '訪問済み' && nextDeadline ? ' · 対応期限 ' + nextDeadline : '')),
+    node('small', companyVisitSummary(visit.company)));
    if (visit.purpose) button.append(node('small', visit.purpose));
    button.onclick = () => openRecord(visit.id);
    row.append(button);
@@ -1653,5 +1681,5 @@ const visitApp = (() => {
   }
   return dates;
  }
- return {stageLabel,updateMapPosition,calendarVisits, render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isDayMemo, isBusy:()=>busy};
+ return {stageLabel,companyVisitSummary,customerCompanies,updateMapPosition,calendarVisits, render, snapshot, restoreScreen, validateBackup, refresh, clear, openCardPlan, flushAfterSave, flushAfterSaves, isDayMemo, isBusy:()=>busy};
 })();

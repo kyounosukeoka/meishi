@@ -142,7 +142,7 @@ const visitRadar = (() => {
   }
 
   function companyName(visit) {
-   const relative = relativePosition(origin(),destination(visit));
+   const relative = relativePosition(current,destination(visit));
    return visit.company + (relative ? '（' + positionText(relative) + '）' : '');
   }
 
@@ -390,7 +390,12 @@ const visitRadar = (() => {
     $('routeSettingsStatus').textContent = 'スタート・ゴール位置を保存しました。';
    } catch { $('routeSettingsStatus').textContent = '位置を保存できませんでした。'; }
   };
-  return {companyName,draw,routeEndpoints,renderSettings() {
+  return {companyName,setCurrentPosition(position) {
+   current = position ? visitCsv.coordinates(position.latitude,position.longitude) : null;
+   if (current && position.timestamp) current.timestamp = position.timestamp;
+   currentState = current ? 'ready' : '';
+   draw();
+  },draw,routeEndpoints,renderSettings() {
    const overrides = routeOverrides();
    $('routeStart').value = pointText(overrides.start);
    $('routeGoal').value = pointText(overrides.goal);

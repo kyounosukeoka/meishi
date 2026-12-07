@@ -105,6 +105,7 @@ const visitApp = (() => {
    return;
   }
   mapPosition = position;
+  radar.setCurrentPosition(position);
   $('mapLocationStatus').textContent = '現在地の取得時刻 ' + visitCsv.asLocalInput(position.timestamp).slice(11,16);
   if (routeMap) drawMapPosition();
   else if (currentScreen === 'visits' && !$('visitRoute').hidden) renderRoute();

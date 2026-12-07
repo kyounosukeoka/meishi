@@ -1123,7 +1123,8 @@ const visitApp = (() => {
  }
 
  $('visitsTab').onclick = () => {
-  day ||= today();
+  if (currentScreen === 'browse' && mode === 'cal' && visitCsv.date(selected)) day = selected;
+  else day ||= today();
   show('visits');
   message('');
   refresh().catch(() => message('訪問記録を読み込めませんでした。'));

@@ -195,7 +195,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.9</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.10</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -682,8 +682,9 @@ function draw(){
  $('list').replaceChildren();
  if(cal){
   $('list').append(node('h3','訪問先'));
-  for(const visit of daily.sort(visitCsv.compareSchedule)){
-   $('list').append(node('p',[visitCsv.scheduleLabel(visit),visit.company,visitApp.stageLabel(visit)].filter(Boolean).join('　')));
+  for(const visit of daily.sort(compareCalendarVisits)){
+   const started = calendarStartedTime(visit);
+   $('list').append(node('p',[started || visitCsv.scheduleLabel(visit),visit.company,visitApp.stageLabel(visit)].filter(Boolean).join('　')));
   }
   if(!daily.length)$('list').append(node('p','この日の訪問はありません。'));
   $('list').append(node('h3','受け取った名刺'));
@@ -745,6 +746,18 @@ function drawCustomers() {
  }
 }
 $('customerQuery').oninput = drawCustomers;
+function calendarStartedTime(visit) {
+ return visitCsv.stage(visit) === '訪問済み' && visit.startedAt ?
+  visitCsv.asLocalInput(visit.startedAt).slice(11,16) : '';
+}
+function compareCalendarVisits(left, right) {
+ const leftStarted = calendarStartedTime(left);
+ const rightStarted = calendarStartedTime(right);
+ if (leftStarted && rightStarted) return leftStarted.localeCompare(rightStarted);
+ if (leftStarted) return -1;
+ if (rightStarted) return 1;
+ return visitCsv.compareSchedule(left,right);
+}
 function companyCount(visits){
  return new Set(visits.map(visit=>visit.company.normalize('NFKC').trim())).size;
 }

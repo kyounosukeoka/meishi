@@ -12,6 +12,7 @@ const visitApp = (() => {
  const afterSaveStatus = $('visitAfterSaveStatus');
  const afterDrafts = new Map();
  const overviewDrafts = new Map();
+ let bulkOverviewTimer;
  const liveMemo = $('visitLiveMemoText');
  const savedMemo = $('visitSavedMemo');
  const savedMemoText = $('visitSavedMemoText');
@@ -517,6 +518,62 @@ const visitApp = (() => {
   }
   if (!companies.size) return '';
   return '以下の各会社について、公式サイトなど信頼できる情報を優先して確認し、主な事業内容と主力製品・サービスを50字程度で要約してください。推測は避け、前置きなしで「会社名：概要」の形式で1行ずつ出力してください。\n\n' + [...companies.values()].join('\n');
+ }
+
+ function parseBulkOverviews(text) {
+  const entries = new Map();
+  for (const rawLine of String(text || '').split(/\r?\n/u)) {
+   const line = rawLine.trim().replace(/^(?:[-*•]|\d+[.、)]|・)\s*/u,'');
+   const match = line.match(/^(.+?)[：:]\s*(.+)$/u);
+   if (!match) continue;
+   const company = match[1].trim();
+   const overview = match[2].trim();
+   if (company && overview) entries.set(companyKey(company),{company,overview});
+  }
+  return entries;
+ }
+
+ function queueBulkOverviewApply() {
+  clearTimeout(bulkOverviewTimer);
+  bulkOverviewTimer = setTimeout(applyBulkOverviews,400);
+ }
+
+ async function applyBulkOverviews() {
+  const textarea = $('visitOverviewBulkText');
+  const status = $('visitOverviewBulkStatus');
+  const source = textarea.value;
+  const entries = parseBulkOverviews(source);
+  if (!entries.size) {
+   status.textContent = source.trim() ? '「会社名：概要」の形式で貼り付けてください。' : '';
+   return;
+  }
+  const date = day;
+  let savedTargets = [];
+  status.textContent = '各訪問先へ反映・保存中…';
+  const saved = await runAction(async () => {
+   if (!await flushAfterSaves()) return false;
+   const targets = visits.filter(visit => visit.date === date && visitStage(visit) !== '中止' &&
+    entries.has(companyKey(visit.company)));
+   if (!targets.length) return false;
+   for (const visit of targets) {
+    const overview = entries.get(companyKey(visit.company)).overview;
+    const done = await updateVisit(visit.id,visit.version,old =>
+     old && old.date === date ? {...old,companyOverview:overview} : undefined);
+    if (!done) return false;
+   }
+   savedTargets = targets;
+   return true;
+  });
+  if (!saved) {
+   status.textContent = '当日の訪問先と一致しないか、保存できませんでした。内容はそのまま残しています。';
+   return;
+  }
+  const matched = new Set(savedTargets.map(visit => companyKey(visit.company)));
+  const unmatched = [...entries.values()].filter(entry => !matched.has(companyKey(entry.company)));
+  if (textarea.value === source) textarea.value = '';
+  status.textContent = savedTargets.length + '件の訪問先に会社概要を反映しました。' +
+   (unmatched.length ? ' 一致しない会社：' + unmatched.map(entry => entry.company).join('、') : '');
+  renderHub();
  }
 
  function queueCompanyOverview(visit, textarea, status) {
@@ -1258,6 +1315,7 @@ const visitApp = (() => {
    $('visitOverviewPromptStatus').textContent = 'コピーできませんでした。端末のクリップボード権限を確認してください。';
   }
  };
+ $('visitOverviewBulkText').oninput = queueBulkOverviewApply;
 
  planForm.onsubmit = async event => {
   event.preventDefault();

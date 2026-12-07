@@ -197,7 +197,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.12</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.13</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -423,6 +423,11 @@ textarea {resize:vertical}
   <textarea id="visitReportText" aria-label="日報下書き" readonly></textarea>
   <div class="buttons"><button id="copyVisitReport" type="button">下書きをコピー</button><button id="copyVisitOverviewPrompt" type="button">プロンプトをコピー</button></div>
   <p id="visitOverviewPromptStatus" class="hint" role="status"></p>
+  <label>会社概要をまとめて貼り付け
+   <textarea id="visitOverviewBulkText" rows="7" placeholder="会社名：主な事業内容・主力製品（約50字）&#10;会社名：主な事業内容・主力製品（約50字）"></textarea>
+  </label>
+  <p class="hint">「会社名：概要」を1行ずつ貼り付けると、当日の該当する訪問先へ自動で振り分けて保存します。</p>
+  <p id="visitOverviewBulkStatus" class="hint" role="status"></p>
  </details>
  <details class="panel" id="visitCsvPanel">
   <summary>CSV入出力</summary>
@@ -996,7 +1001,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.12"></script>
+<script src="./visits.js?v=23.13"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

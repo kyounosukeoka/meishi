@@ -517,7 +517,7 @@ const visitApp = (() => {
    if (!companies.has(key)) companies.set(key,visit.company.trim());
   }
   if (!companies.size) return '';
-  return '以下の各会社について、公式サイトなど信頼できる情報を優先して確認し、主な事業内容と主力製品・サービスを50字程度で要約してください。推測は避け、前置きなしで「会社名：概要」の形式で1行ずつ出力してください。\n\n' + [...companies.values()].join('\n');
+  return '以下の各会社について、公式サイトなど信頼できる情報を優先して確認し、主な事業内容と主力製品・サービスを50字程度で要約してください。推測は避け、情報を確認できない会社は必ず「会社名：情報なし」としてください。前置きなしで「会社名：概要」の形式で1行ずつ出力してください。\n\n' + [...companies.values()].join('\n');
  }
 
  function parseBulkOverviews(text) {

@@ -646,6 +646,9 @@ const visitApp = (() => {
    if (visit.purpose) button.append(node('small', visit.purpose));
    button.onclick = () => openRecord(visit.id);
    row.append(button);
+   const overviewBox = document.createElement('details');
+   overviewBox.className = 'visit-company-overview-box';
+   const overviewSummary = node('summary', visit.companyOverview ? '会社概要を確認・編集' : '会社概要を追加');
    const overview = document.createElement('textarea');
    overview.className = 'visit-company-overview';
    overview.rows = 2;
@@ -657,7 +660,8 @@ const visitApp = (() => {
    const overviewStatus = node('small', draft?.error || '');
    overviewStatus.className = 'visit-company-overview-status';
    overview.oninput = () => queueCompanyOverview(visit,overview,overviewStatus);
-   row.append(overview,overviewStatus);
+   overviewBox.append(overviewSummary,overview,overviewStatus);
+   row.append(overviewBox);
    const address = visitPlaceLink(visit.place);
    if (address) row.append(address);
    list.append(row);

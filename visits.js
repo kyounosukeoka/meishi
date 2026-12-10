@@ -227,7 +227,9 @@ const visitApp = (() => {
   const list = $('lunchList'); list.replaceChildren();
   for (const lunch of lunches.filter(item => item.date === day).sort((a,b)=>a.recordedAt.localeCompare(b.recordedAt))) {
    const row = node('div',''); row.className = 'panel';
-   row.append(node('strong','昼食　' + lunch.shop + '　' + lunch.amount.toLocaleString('ja-JP') + '円 '));
+   const lunchLabel = '昼食　' + (lunch.shop || '店名未入力') +
+    (lunch.amount === null ? '' : '　' + lunch.amount.toLocaleString('ja-JP') + '円');
+   row.append(node('strong',lunchLabel));
    if (lunch.location) {
     const link = node('a','地図');
     link.href = mapSearch + encodeURIComponent(lunch.location.latitude + ',' + lunch.location.longitude);
@@ -235,7 +237,7 @@ const visitApp = (() => {
    }
    const remove = node('button','削除'); remove.type = 'button';
    remove.onclick = async () => {
-    if (!confirm(lunch.shop + 'の昼食記録を削除しますか？')) return;
+    if (!confirm((lunch.shop || 'この') + '昼食記録を削除しますか？')) return;
     try { await updateVisit(lunch.id,lunch.version,old => old?.kind === 'lunch' ? null : undefined); drawLunches(); }
     catch (error) { message(error.message); }
    };
@@ -263,12 +265,17 @@ const visitApp = (() => {
  };
  $('lunchForm').onsubmit = async event => {
   event.preventDefault();
-  const draft = lunchDraft, amount = Number($('lunchAmount').value), shop = $('lunchShop').value.trim();
-  if (!draft || draft.saving || !shop || !Number.isSafeInteger(amount) || amount < 0) return;
+  const draft = lunchDraft, amountText = $('lunchAmount').value.trim(), shop = $('lunchShop').value.trim();
+  const amount = amountText === '' ? null : Number(amountText);
+  if (!draft || draft.saving || (amount !== null && (!Number.isSafeInteger(amount) || amount < 0))) return;
   draft.saving = true;
   try {
    const location = await draft.position;
    if (draft !== lunchDraft) return;
+   if (!location && !shop && amount === null) {
+    message('位置情報を取得できなかったため、店名または金額を入力してください。');
+    return;
+   }
    await updateVisit(crypto.randomUUID(),null,()=>({kind:'lunch',date:draft.date,recordedAt:draft.recordedAt,shop,amount,location}));
    if (draft === lunchDraft) {closeLunch(); drawLunches();}
   } catch(error) {message(error.message)} finally {draft.saving = false;}
@@ -1808,7 +1815,7 @@ const visitApp = (() => {
    if (record?.kind === 'lunch') {
     const {id,version,date,shop,amount,recordedAt,location} = record;
     if (typeof id !== 'string' || !id || typeof version !== 'string' || !version || !visitCsv.date(date) ||
-     typeof shop !== 'string' || !shop.trim() || !Number.isSafeInteger(amount) || amount < 0 || !recordedAt || !dateTime(recordedAt)) throw new Error();
+     typeof shop !== 'string' || !(amount === null || (Number.isSafeInteger(amount) && amount >= 0)) || !recordedAt || !dateTime(recordedAt)) throw new Error();
     return {id,version,date,kind:'lunch',shop,amount,recordedAt,location:readLocation(location)};
    }
    if (isDayMemo(record)) {

@@ -204,7 +204,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.15</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.16</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -348,8 +348,8 @@ textarea {resize:vertical}
  <form class="panel" id="lunchForm" hidden>
   <h3>昼食を記録</h3>
   <label>レシートの読み取りテキスト（任意）<textarea id="lunchReceipt" placeholder="店名と合計金額を自動入力"></textarea></label>
-  <label>店名<input id="lunchShop" required></label>
-  <label>金額（円）<input id="lunchAmount" type="number" min="0" step="1" inputmode="numeric" required></label>
+  <label>店名（任意）<input id="lunchShop"></label>
+  <label>金額（円・任意）<input id="lunchAmount" type="number" min="0" step="1" inputmode="numeric"></label>
   <p id="lunchPosition" role="status"></p>
   <button class="primary" id="saveLunch">記録する</button> <button type="button" id="cancelLunch">閉じる</button>
  </form>
@@ -1008,7 +1008,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.15"></script>
+<script src="./visits.js?v=23.16"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

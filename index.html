@@ -204,7 +204,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.16</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.17</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -464,12 +464,14 @@ textarea {resize:vertical}
    <summary id="visitPlanContactLabel" hidden>訪問日・訪問先を編集</summary>
    <label>訪問日<input type="date" name="date" required></label>
    <label>訪問会社名<input type="text" name="company" required></label>
-   <label>担当者名（任意）<input type="text" name="person"></label>
    <label>訪問場所（任意）<input type="text" name="place" placeholder="住所・支店名など"></label>
    <a id="visitPlanPlaceMap" class="visit-place-link" target="_blank" rel="noopener" hidden>住所をGoogleマップで開く</a>
-   <label>訪問した人（任意）<input name="visitor" placeholder="例：先輩の氏名、自分の氏名"></label>
-   <label>訪問した人の役職（任意）<input name="visitorRole" placeholder="例：営業課長"></label>
-   <label>誰の用件か（任意）<input name="intentOwner" placeholder="例：先方の総務担当者、当社の営業担当"></label>
+   <div id="visitPlanExtraFields" hidden>
+    <label>担当者名（任意）<input type="text" name="person"></label>
+    <label>訪問した人（任意）<input name="visitor" placeholder="例：先輩の氏名、自分の氏名"></label>
+    <label>訪問した人の役職（任意）<input name="visitorRole" placeholder="例：営業課長"></label>
+    <label>誰の用件か（任意）<input name="intentOwner" placeholder="例：先方の総務担当者、当社の営業担当"></label>
+   </div>
   </details>
   <label id="visitPlanTime">訪問予定時刻<input type="time" name="time" aria-describedby="visitPlanScheduleHint"></label>
   <label>訪問順（番号）<input type="number" name="visitOrder" min="1" step="1" inputmode="numeric" placeholder="例：1" aria-describedby="visitPlanScheduleHint"></label>
@@ -1008,7 +1010,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.16"></script>
+<script src="./visits.js?v=23.17"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

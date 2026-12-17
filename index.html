@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>名刺手帖</title>
-<meta name="theme-color" content="#25493e">
+<meta name="theme-color" content="#091b32">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./tie-180.png">
 <link rel="icon" href="./tie-192.png" type="image/png">
@@ -174,6 +174,7 @@ textarea {resize:vertical}
 
 /* 業務管理アプリ共通：ネイビー × ホワイト */
 :root{--navy:#102b4e;--navy-deep:#091b32;--navy-light:#1f5689;--ink:#182d45;--muted:#58708a;--line:#c3d2e1;--mist:#edf4fa;--paper:#ffffff}
+html{background:var(--mist)}
 body{background:var(--mist);color:var(--ink)}
 .app-header{background:var(--navy);color:#fff;border-bottom:3px double #8cb5d7;box-shadow:0 2px 10px #091b3224}
 .app-header button{background:transparent;color:#fff;border-color:#83a9cc}
@@ -238,7 +239,7 @@ a{color:#145d9d}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.18</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.19</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -1044,7 +1045,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.18"></script>
+<script src="./visits.js?v=23.19"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

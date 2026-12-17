@@ -205,7 +205,13 @@ a{color:#145d9d}
 .radar-company{color:#163c61;background:#e8f2fae8}.radar-dot{border-color:#173a60;background:#173a60}
 .radar-popup{background:#fff;border-color:#8aaac5;box-shadow:0 4px 18px #0d315438}.radar-popup-header h4{color:#163c61}
 .radar-point:focus-visible{outline-color:#174f88}.radar-point[aria-expanded="true"] .radar-dot{box-shadow:0 0 0 3px #9fc4df}
-.visit-company-overview-box summary{color:#315a7d}</style></head><body><main><header class="app-header">
+.visit-company-overview-box summary{color:#315a7d}
+
+/* PWAの上下セーフエリアと画面幅いっぱいの操作バー */
+html{background:var(--navy-deep)}
+main{padding-top:0}
+.app-header{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding-left:max(18px,calc((100vw - 660px)/2 + 18px));padding-right:max(18px,calc((100vw - 660px)/2 + 18px))}
+nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));padding-right:max(6px,calc((100vw - 660px)/2 + 6px))}</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -239,7 +245,7 @@ a{color:#145d9d}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.19</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.20</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -1045,7 +1051,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.19"></script>
+<script src="./visits.js?v=23.20"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

@@ -170,7 +170,41 @@ textarea {resize:vertical}
 #visits .visit-list button strong{font-size:.92rem}
 #visits .visit-list button small{font-size:.72rem;line-height:1.15}
 #visits .visit-list-entry>.visit-place-link{min-height:30px;padding:2px 10px;font-size:.74rem}
-.company-prompt{border:0;background:transparent;padding:0;color:inherit;text-align:left;font-weight:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}</style></head><body><main><header class="app-header">
+.company-prompt{border:0;background:transparent;padding:0;color:inherit;text-align:left;font-weight:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+
+/* 業務管理アプリ共通：ネイビー × ホワイト */
+:root{--navy:#102b4e;--navy-deep:#091b32;--navy-light:#1f5689;--ink:#182d45;--muted:#58708a;--line:#c3d2e1;--mist:#edf4fa;--paper:#ffffff}
+body{background:var(--mist);color:var(--ink)}
+.app-header{background:var(--navy);color:#fff;border-bottom:3px double #8cb5d7;box-shadow:0 2px 10px #091b3224}
+.app-header button{background:transparent;color:#fff;border-color:#83a9cc}
+.app-header button:disabled{border-color:#5c7590}
+button,.pick{border-color:#a9bfd3;background:var(--paper);color:var(--navy)}
+button:hover,.pick:hover{border-color:#527aa0;background:#f5f9fd}
+.primary,.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.primary:hover,.active:hover{background:var(--navy-light);border-color:var(--navy-light)}
+input,textarea,select{border-color:#b7c9da;background:#fff;color:var(--ink)}
+input:focus,textarea:focus,select:focus{outline:2px solid #76a8d2;outline-offset:1px;border-color:#4d82af}
+nav{background:var(--navy-deep);border-top-color:#315b82;box-shadow:0 -2px 12px #091b3226}
+nav button{background:transparent;color:#dceafa;border-color:#466d93}
+nav button:hover{background:#173f66;color:#fff;border-color:#82afd7}
+nav button.primary{background:#fff;color:var(--navy-deep);border-color:#fff}
+.panel{border-color:var(--line);background:var(--paper);box-shadow:0 2px 8px #183b5f0d}
+.hint,.visit-list small,.visit-stage{color:var(--muted)}
+a{color:#145d9d}
+#notice{color:#174f88}
+.row-photo{background:#e5eef7}.row-photo small{color:#426582}
+.visit-hero,#visitCardPlanSummary{background:#e7f0f8;border:1px solid #c5d7e7}
+.visit-list-entry{border-color:#b6c9db;background:#fff}
+.visit-list .visit-list-completed{background:#e9edf1;border-color:#a7b3be;box-shadow:inset 3px 0 #647384}
+.visit-list .visit-list-cancelled{background:#e5effa;border-color:#6e98bf;box-shadow:inset 3px 0 #2e679d}
+.follow-up-row,#visitCheckSettingsList li,.customer-table th,.customer-table td{border-color:#d7e1ea}
+.radar-plot{color:#174f88;background:#e8f2fa;border-color:#9bbbd5}
+.radar-ring{border-color:#82a9c8}.radar-axis--vertical{border-color:#82a9c8}.radar-axis--horizontal{border-color:#82a9c8}
+.radar-center,.radar-legend .radar-center-symbol{color:#174f88;background:currentColor}
+.radar-company{color:#163c61;background:#e8f2fae8}.radar-dot{border-color:#173a60;background:#173a60}
+.radar-popup{background:#fff;border-color:#8aaac5;box-shadow:0 4px 18px #0d315438}.radar-popup-header h4{color:#163c61}
+.radar-point:focus-visible{outline-color:#174f88}.radar-point[aria-expanded="true"] .radar-dot{box-shadow:0 0 0 3px #9fc4df}
+.visit-company-overview-box summary{color:#315a7d}</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -204,7 +238,7 @@ textarea {resize:vertical}
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.17</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.18</strong></div>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -1010,7 +1044,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.17"></script>
+<script src="./visits.js?v=23.18"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

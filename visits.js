@@ -403,7 +403,7 @@ const visitApp = (() => {
    try {
     while (simpleDrafts.get(id) === draft) {
      const values = draft.values;
-     const saved = await updateVisit(id,draft.version,old => old?.simple ? {...old,...values} : undefined);
+     const saved = await updateVisit(id,null,old => old ? {...old,...values} : undefined);
      if (simpleDrafts.get(id) !== draft) return false;
      if (!saved) throw new Error('訪問内容を保存できませんでした。');
      draft.version = lookup(id).version;
@@ -415,7 +415,7 @@ const visitApp = (() => {
     return false;
    } catch {
     if (simpleDrafts.get(id) === draft) {
-     draft.error = '保存できませんでした。';
+     draft.error = '保存できませんでした。再入力せず、少し待ってからもう一度編集してください。';
      status.textContent = draft.error;
     }
     return false;

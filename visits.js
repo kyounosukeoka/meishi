@@ -12,6 +12,9 @@ const visitApp = (() => {
  const afterSaveStatus = $('visitAfterSaveStatus');
  const afterDrafts = new Map();
  const overviewDrafts = new Map();
+ const simpleDrafts = new Map();
+ const simpleModeKey = 'meishi:' + location.pathname.replace(/index\.html$/,'') + ':simple-visit-mode';
+ let simpleMode = localStorage.getItem(simpleModeKey) === '1';
  let bulkOverviewTimer;
  const liveMemo = $('visitLiveMemoText');
  const savedMemo = $('visitSavedMemo');
@@ -371,7 +374,102 @@ const visitApp = (() => {
   $('showFinished').setAttribute('aria-expanded',String(opening));
   if (opening) drawFinished(visits.filter(v => v.date === day));
  };
+ function renderSimpleModeSettings() {
+  $('simpleModeToggle').checked = simpleMode;
+  $('simpleModeStatus').textContent = simpleMode ?
+   '有効です。訪問ページは、日付と「＋訪問」の即時記録画面になります。' :
+   '通常の訪問予定・日報・マップ画面を表示します。';
+ }
+
+ function queueSimpleSave(visit, companyInput, noteInput, status) {
+  let draft = simpleDrafts.get(visit.id);
+  if (!draft) {
+   draft = {version:visit.version,values:{company:visit.company,note:visit.note}};
+   simpleDrafts.set(visit.id,draft);
+  }
+  draft.values = {company:companyInput.value.trim(),note:noteInput.value};
+  draft.error = '';
+  status.textContent = '保存中…';
+  clearTimeout(draft.timer);
+  if (!draft.pending) draft.timer = setTimeout(() => flushSimpleSave(visit.id),350);
+ }
+
+ function flushSimpleSave(id) {
+  const draft = simpleDrafts.get(id);
+  if (!draft) return Promise.resolve(true);
+  clearTimeout(draft.timer);
+  if (draft.pending) return draft.pending;
+  draft.pending = (async () => {
+   try {
+    while (simpleDrafts.get(id) === draft) {
+     const values = draft.values;
+     const saved = await updateVisit(id,draft.version,old => old?.simple ? {...old,...values} : undefined);
+     if (simpleDrafts.get(id) !== draft) return false;
+     if (!saved) throw new Error('訪問内容を保存できませんでした。');
+     draft.version = lookup(id).version;
+     if (draft.values !== values) continue;
+     simpleDrafts.delete(id);
+     status.textContent = '保存済み';
+     return true;
+    }
+    return false;
+   } catch {
+    if (simpleDrafts.get(id) === draft) {
+     draft.error = '保存できませんでした。';
+     status.textContent = draft.error;
+    }
+    return false;
+   } finally {
+    draft.pending = null;
+   }
+  })();
+  return draft.pending;
+ }
+
+ function simpleVisitCard(visit) {
+  const card = document.createElement('article');
+  card.className = 'panel simple-visit-card';
+  const draft = simpleDrafts.get(visit.id);
+  const company = document.createElement('input');
+  company.placeholder = '会社名';
+  company.value = draft?.values?.company ?? visit.company;
+  company.setAttribute('aria-label','会社名');
+  const note = document.createElement('textarea');
+  note.rows = 4;
+  note.placeholder = 'メモ';
+  note.value = draft?.values?.note ?? visit.note;
+  note.setAttribute('aria-label','メモ');
+  const status = node('small',draft?.error || '');
+  status.className = 'hint';
+  const save = () => queueSimpleSave(visit,company,note,status);
+  company.oninput = save;
+  note.oninput = save;
+  card.append(company,note,status);
+  return card;
+ }
+
+ function renderSimpleHub() {
+  day = today();
+  lastToday = day;
+  const page = $('visits');
+  page.classList.add('simple-mode');
+  $('simpleVisitMode').hidden = false;
+  $('simpleVisitDate').textContent = day.replaceAll('-','/');
+  $('addSimpleVisit').disabled = busy;
+  const list = $('simpleVisitList');
+  list.replaceChildren();
+  const simpleVisits = visits.filter(visit => visit.simple && visit.date === day)
+   .sort((left,right) => Date.parse(left.startedAt) - Date.parse(right.startedAt));
+  for (const visit of simpleVisits) list.append(simpleVisitCard(visit));
+ }
+
  function renderHub() {
+  if (simpleMode) {
+   renderSimpleHub();
+   return;
+  }
+  $('visits').classList.remove('simple-mode');
+  $('simpleVisitMode').hidden = true;
   const dateNow = today();
   if (!day || day === lastToday) day = dateNow;
   lastToday = dateNow;
@@ -1147,6 +1245,7 @@ const visitApp = (() => {
   updateNavigation();
   planForm.querySelector('[type="submit"]').disabled = busy;
   $('addVisit').disabled = busy;
+  $('addSimpleVisit').disabled = busy;
   dayMemoButton.disabled = busy;
   $('addUnplanned').disabled = busy;
   $('showRadar').disabled = busy;
@@ -1305,6 +1404,54 @@ const visitApp = (() => {
   } else message('現在地を取得できませんでした。訪問先の座標を入力してください。');
  });
  $('visitAlreadyDone').onchange = () => drawPlanControls(lookup(planId));
+ $('simpleModeToggle').onchange = async event => {
+  const enabled = event.target.checked;
+  if (enabled === simpleMode) return;
+  if (enabled) {
+   simpleMode = true;
+   localStorage.setItem(simpleModeKey,'1');
+   renderSimpleModeSettings();
+   if (currentScreen === 'visits') renderHub();
+   return;
+  }
+  const completed = await runAction(async () => {
+   if (!await flushAfterSaves()) return false;
+   const pending = visits.filter(visit => visit.simple && !visit.cancelled);
+   for (const visit of pending) {
+    const saved = await updateVisit(visit.id,visit.version,old =>
+     old?.simple ? {...old,simple:false,completed:true} : undefined);
+    if (!saved) return false;
+   }
+   return true;
+  });
+  if (!completed) {
+   event.target.checked = true;
+   return;
+  }
+  simpleMode = false;
+  localStorage.removeItem(simpleModeKey);
+  renderSimpleModeSettings();
+  if (currentScreen === 'visits') renderHub();
+ };
+ $('addSimpleVisit').onclick = async () => {
+  if (busy || !simpleMode) return;
+  const id = crypto.randomUUID();
+  const timestamp = new Date().toISOString();
+  const currentSession = session;
+  const locationRequest = currentLocation();
+  const record = {
+   ...newVisit(),date:today(),time:visitCsv.asLocalInput(timestamp).slice(11,16),
+   company:'',person:'',place:'',purpose:'',visitor:'',visitorRole:'',intentOwner:'',
+   startedAt:timestamp,location:null,simple:true
+  };
+  const saved = await runAction(() => updateVisit(id,null,() => record));
+  if (!saved || currentSession !== session) return;
+  const location = await locationRequest;
+  if (currentSession !== session || !location) return;
+  try {
+   await updateVisit(id,null,old => old?.startedAt === timestamp ? {...old,location} : undefined,false);
+  } catch {}
+ };
  $('copyVisitReport').onclick = async () => {
   if (!reportText.value) return;
   try {
@@ -1583,7 +1730,8 @@ const visitApp = (() => {
   await Promise.all([...finishedWrites]);
   const afterSaved = await Promise.all([...afterDrafts.keys()].map(id => flushAfterSave(id)));
   const overviewSaved = await Promise.all([...overviewDrafts.keys()].map(id => flushCompanyOverview(id)));
-  return [...afterSaved,...overviewSaved].every(Boolean);
+  const simpleSaved = await Promise.all([...simpleDrafts.keys()].map(id => flushSimpleSave(id)));
+  return [...afterSaved,...overviewSaved,...simpleSaved].every(Boolean);
  }
 
  afterForm.oninput = event => {
@@ -1704,6 +1852,7 @@ const visitApp = (() => {
   }
   if (screen === 'settings') {
    renderCheckSettings();
+   renderSimpleModeSettings();
    radar.renderSettings();
   }
  }
@@ -1776,6 +1925,8 @@ const visitApp = (() => {
   locatingParking.clear();
   linkedIds.clear();
   memoDrafts.clear();
+  for (const draft of simpleDrafts.values()) clearTimeout(draft.timer);
+  simpleDrafts.clear();
   for (const draft of afterDrafts.values()) clearTimeout(draft.timer);
   afterDrafts.clear();
   afterSaveStatus.textContent = '';
@@ -1834,6 +1985,7 @@ const visitApp = (() => {
        !Array.isArray(record.cardIds) || !record.cardIds.every(id => typeof id === 'string') ||
        (record.completed !== undefined && typeof record.completed !== 'boolean') ||
        (record.cancelled !== undefined && typeof record.cancelled !== 'boolean') ||
+       (record.simple !== undefined && typeof record.simple !== 'boolean') ||
        (record.cancelled && (record.startedAt || record.endedAt || record.completed))) throw new Error();
    const parkedAt = record.parkedAt ?? '';
    const parkingLocation = readLocation(record.parkingLocation ?? null);
@@ -1859,6 +2011,7 @@ const visitApp = (() => {
     visitor:record.visitor || '',intentOwner:record.intentOwner || '',result:record.result || '',
     ...(record.visitorRole?.trim() ? {visitorRole:record.visitorRole.trim()} : {}), ...(visitOrder ? {visitOrder} : {}),
     ...(record.inVisitNote ? {inVisitNote:record.inVisitNote} : {}),
+    ...(record.simple === true ? {simple:true} : {}),
     ...(record.companyOverview?.trim() ? {companyOverview:record.companyOverview.trim()} : {}),
     ...(checkedItems.length ? {checkedItems} : {}),
     ...(followUpDraft?.length ? {followUpDraft} : {}), ...(destination ? {destination} : {})};

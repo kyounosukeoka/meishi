@@ -211,7 +211,14 @@ a{color:#145d9d}
 html{background:var(--navy-deep)}
 main{padding-top:0}
 .app-header{width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding-left:max(18px,calc((100vw - 660px)/2 + 18px));padding-right:max(18px,calc((100vw - 660px)/2 + 18px))}
-nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));padding-right:max(6px,calc((100vw - 660px)/2 + 6px))}</style></head><body><main><header class="app-header">
+nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));padding-right:max(6px,calc((100vw - 660px)/2 + 6px))}
+#visits.simple-mode> :not(#simpleVisitMode){display:none!important}
+.simple-visit-date{margin:6px 0 14px;font-weight:700;font-size:1.15rem;text-align:center;color:var(--navy)}
+.simple-visit-add{width:100%;min-height:4.5rem;font-size:1.35rem;margin:0 0 14px}
+#simpleVisitList{display:grid;gap:10px}
+.simple-visit-card{margin:0;padding:12px}
+.simple-visit-card input,.simple-visit-card textarea{display:block;margin:0 0 8px}
+.simple-visit-card textarea{min-height:7rem}</style></head><body><main><header class="app-header">
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
@@ -245,7 +252,12 @@ nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.3.20</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.4.0</strong></div>
+ </section>
+ <section class="panel" id="simpleModeSettings">
+  <h3>シンプルモード</h3>
+  <label class="inline-check"><input id="simpleModeToggle" type="checkbox">シンプルモードを有効にする</label>
+  <p id="simpleModeStatus" class="hint" role="status"></p>
  </section>
  <details class="panel" id="radarSettings">
   <summary>本社の位置</summary>
@@ -360,6 +372,11 @@ nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));
  </form>
 </section>
 <section id="visits" hidden>
+ <section id="simpleVisitMode" hidden aria-label="シンプル訪問記録">
+  <p id="simpleVisitDate" class="simple-visit-date"></p>
+  <button type="button" id="addSimpleVisit" class="primary simple-visit-add">＋訪問</button>
+  <div id="simpleVisitList"></div>
+ </section>
  <div class="bar visit-heading">
   <h2>訪問記録</h2>
   <div class="visit-heading-actions">
@@ -1051,7 +1068,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=23.20"></script>
+<script src="./visits.js?v=24.0"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

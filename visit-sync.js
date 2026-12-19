@@ -12,6 +12,9 @@ const visitSync = (() => {
  const logout = $('visitSyncLogout');
  const synchronize = $('visitSyncNow');
  const synchronizeCards = $('cardSyncNow');
+ const autoToggle = $('visitSyncAuto');
+ const headerRefresh = $('refreshNow');
+ const autoSyncKey = 'meishi:' + scope + ':auto-sync';
  let connection;
  let sdk;
  let busy = false;
@@ -26,9 +29,23 @@ const visitSync = (() => {
   try {return JSON.parse(localStorage.getItem(key) || 'null')} catch {return null}
  }
 
+ function autoSyncEnabled() {
+  return localStorage.getItem(autoSyncKey) !== '0';
+ }
+ function renderAutoSyncSetting() {
+  if (!autoToggle) return;
+  autoToggle.checked = autoSyncEnabled();
+  $('visitSyncAutoStatus').textContent = autoToggle.checked ?
+   '自動更新は有効です。約30秒ごと、アプリを開いたとき、通信復帰時に情報を取得します。' :
+   '自動更新は停止中です。画面上部の「更新」ボタンで必要なときに情報を取得できます。';
+ }
  function setBusy(value) {
   busy = value;
   for (const field of panel.querySelectorAll('input,button,select')) field.disabled = busy;
+  if (headerRefresh) {
+   headerRefresh.disabled = busy;
+   headerRefresh.textContent = busy ? '更新中…' : '更新';
+  }
   setEditorBusy(busy);
  }
 
@@ -284,7 +301,31 @@ const visitSync = (() => {
    '件 · 競合を保留 ' + changes.conflicts.length + '件';
  }
 
+ async function refreshNow() {
+  await run(async () => {
+   await visitApp.refresh();
+   const {api} = await client();
+   if (!(await api.auth.getSession()).data?.session) {
+    status.textContent = '端末内の情報を更新しました。Supabase同期にはGoogleでログインしてください。';
+    return;
+   }
+   void visitApp.updateMapPosition();
+   const kinds = [false,true].filter(card => readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history')?.id);
+   if (!kinds.length) {
+    status.textContent = '端末内の情報を更新しました。同期する項目を設定画面から選んでください。';
+    return;
+   }
+   for (const card of kinds) await sync(card,false);
+  });
+ }
+
  if (panel) {
+  renderAutoSyncSetting();
+  autoToggle.onchange = () => {
+   localStorage.setItem(autoSyncKey,autoToggle.checked ? '1' : '0');
+   renderAutoSyncSetting();
+  };
+  if (headerRefresh) headerRefresh.onclick = refreshNow;
   login.onclick = () => run(async () => {
    const {api} = await client();
    const redirectTo = new URL(scope,location.origin).href;
@@ -302,7 +343,7 @@ const visitSync = (() => {
   $('visitSyncLater').onclick = () => dialog.close();
   let announced = false;
   const autoSync = async () => {
-   if (navigationBlocked() || busy || document.hidden || navigator.onLine === false || dialog.open ||
+   if (!autoSyncEnabled() || navigationBlocked() || busy || document.hidden || navigator.onLine === false || dialog.open ||
        ['editor','visitPlan','visitRecord'].includes(currentScreen)) return;
    const kinds = [false,true].filter(card => readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history')?.id);
    if (!kinds.length) return;
@@ -335,7 +376,7 @@ const visitSync = (() => {
   }
  }
 
- return {planMerge,markDeleted(prefs,card,id) {
+ return {refresh:refreshNow,autoEnabled:autoSyncEnabled,planMerge,markDeleted(prefs,card,id) {
   const history = readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history');
   if (history?.id) prefs.put(true, JSON.stringify([history.id,card,id]));
  },clear() {showConflicts([]); status.textContent = ''}};

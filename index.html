@@ -222,6 +222,7 @@ nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));
  <h1>名刺手帖</h1>
  <div class="app-header-actions">
   <button type="button" id="radarLocate" aria-controls="visitRadar" hidden>現在地を更新</button>
+  <button type="button" id="refreshNow">更新</button>
   <button type="button" id="backPage" disabled>戻る</button>
  </div>
 </header>
@@ -252,7 +253,7 @@ nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));
 <section id="settings" hidden>
  <h2>設定</h2>
  <section class="panel" aria-labelledby="versionLabel">
-  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.4.1</strong></div>
+  <div class="bar"><h3 id="versionLabel">アプリのバージョン</h3><strong id="appVersion">2.4.2</strong></div>
  </section>
  <section class="panel" id="simpleModeSettings">
   <h3>シンプルモード</h3>
@@ -290,6 +291,8 @@ nav{max-width:none;margin:0;padding-left:max(6px,calc((100vw - 660px)/2 + 6px));
  <details class="panel" id="visitSync">
   <summary>Supabase同期</summary>
   <p class="hint">PC・スマホの両方で、同じGoogleアカウントを使ってログインしてください。名刺は文字情報を同期します。写真と端末での削除は各端末にのみ反映されます。</p>
+  <label class="inline-check"><input id="visitSyncAuto" type="checkbox">自動更新を有効にする</label>
+  <p id="visitSyncAutoStatus" class="hint" role="status"></p>
   <div class="buttons">
    <button id="visitSyncLogin" type="button">Googleでログイン</button>
    <button id="visitSyncNow" type="button" class="primary">訪問記録を同期</button>
@@ -1068,7 +1071,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 <script src="./visit-workflow.js?v=21.9"></script>
 <script src="./visit-radar.js?v=23.7"></script>
 <script src="./visit-geocode.js?v=21"></script>
-<script src="./visits.js?v=24.1"></script>
+<script src="./visits.js?v=24.2"></script>
 <script src="./screens.js?v=22"></script>
 <dialog id="visitSyncDialog" aria-labelledby="visitSyncDialogTitle" style="max-width:min(34rem,90vw);max-height:85vh;overflow:auto">
  <h2 id="visitSyncDialogTitle">同期の競合・削除確認</h2>

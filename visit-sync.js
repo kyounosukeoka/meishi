@@ -13,8 +13,10 @@ const visitSync = (() => {
  const synchronize = $('visitSyncNow');
  const synchronizeCards = $('cardSyncNow');
  const autoToggle = $('visitSyncAuto');
+ const locationAutoToggle = $('visitLocationAuto');
  const headerRefresh = $('refreshNow');
  const autoSyncKey = 'meishi:' + scope + ':auto-sync';
+ const locationAutoKey = 'meishi:' + scope + ':location-auto';
  let connection;
  let sdk;
  let busy = false;
@@ -32,12 +34,22 @@ const visitSync = (() => {
  function autoSyncEnabled() {
   return localStorage.getItem(autoSyncKey) !== '0';
  }
+ function locationAutoEnabled() {
+  return localStorage.getItem(locationAutoKey) !== '0';
+ }
  function renderAutoSyncSetting() {
-  if (!autoToggle) return;
-  autoToggle.checked = autoSyncEnabled();
-  $('visitSyncAutoStatus').textContent = autoToggle.checked ?
-   '自動更新は有効です。約30秒ごと、アプリを開いたとき、通信復帰時に情報を取得します。' :
-   '自動更新は停止中です。画面上部の「更新」ボタンで必要なときに情報を取得できます。';
+  if (autoToggle) {
+   autoToggle.checked = autoSyncEnabled();
+   $('visitSyncAutoStatus').textContent = autoToggle.checked ?
+    '自動更新は有効です。約30秒ごと、アプリを開いたとき、通信復帰時に情報を取得します。' :
+    '自動更新は停止中です。画面上部の「更新」ボタンで必要なときに情報を取得できます。';
+  }
+  if (locationAutoToggle) {
+   locationAutoToggle.checked = locationAutoEnabled();
+   $('visitLocationAutoStatus').textContent = locationAutoToggle.checked ?
+    '位置情報は自動取得します。取得には数秒かかる場合があります。' :
+    '位置情報の自動取得は停止中です。画面上部の「更新」ボタンで必要なときに取得できます。';
+  }
  }
  function setBusy(value) {
   busy = value;
@@ -325,6 +337,10 @@ const visitSync = (() => {
    localStorage.setItem(autoSyncKey,autoToggle.checked ? '1' : '0');
    renderAutoSyncSetting();
   };
+  locationAutoToggle.onchange = () => {
+   localStorage.setItem(locationAutoKey,locationAutoToggle.checked ? '1' : '0');
+   renderAutoSyncSetting();
+  };
   if (headerRefresh) headerRefresh.onclick = refreshNow;
   login.onclick = () => run(async () => {
    const {api} = await client();
@@ -343,14 +359,15 @@ const visitSync = (() => {
   $('visitSyncLater').onclick = () => dialog.close();
   let announced = false;
   const autoSync = async () => {
-   if (!autoSyncEnabled() || navigationBlocked() || busy || document.hidden || navigator.onLine === false || dialog.open ||
-       ['editor','visitPlan','visitRecord'].includes(currentScreen)) return;
-   const kinds = [false,true].filter(card => readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history')?.id);
-   if (!kinds.length) return;
+   if ((!autoSyncEnabled() && !locationAutoEnabled()) || navigationBlocked() || busy || document.hidden ||
+       navigator.onLine === false || dialog.open || ['editor','visitPlan','visitRecord'].includes(currentScreen)) return;
    await run(async () => {
+    if (locationAutoEnabled()) void visitApp.updateMapPosition();
+    if (!autoSyncEnabled()) return;
+    const kinds = [false,true].filter(card => readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history')?.id);
+    if (!kinds.length) return;
     const {api} = await client();
     if (!(await api.auth.getSession()).data?.session) return;
-    void visitApp.updateMapPosition();
     for (const card of kinds) {
      try { await sync(card,true); }
      catch (error) { status.textContent = '自動同期：' + error.message; }
@@ -376,7 +393,7 @@ const visitSync = (() => {
   }
  }
 
- return {refresh:refreshNow,autoEnabled:autoSyncEnabled,planMerge,markDeleted(prefs,card,id) {
+ return {refresh:refreshNow,autoEnabled:autoSyncEnabled,locationAutoEnabled,planMerge,markDeleted(prefs,card,id) {
   const history = readSaved('meishi:' + scope + ':' + (card ? 'card' : 'visit') + '-sync-history');
   if (history?.id) prefs.put(true, JSON.stringify([history.id,card,id]));
  },clear() {showConflicts([]); status.textContent = ''}};
